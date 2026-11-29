@@ -41,6 +41,13 @@ Route::middleware('admin')->prefix('admin')->name('admin.')->group(function () {
 });
 
 Route::middleware('auth')->group(function () {
+    Route::get('/email/verify', function (Request $request) {
+        if ($request->user()->hasVerifiedEmail()) {
+            return redirect()->route('home');
+        }
+
+        return view('auth.verify-email', ['title' => 'Verify Your Email | Noir Directory']);
+    })->name('verification.notice');
     Route::get('/businesses/{business}/reviews/create', [ReviewController::class, 'create'])->name('reviews.create');
     Route::post('/businesses/{business}/reviews/verification', [ReviewController::class, 'requestVerification'])
         ->middleware('throttle:5,1')->name('reviews.verify');

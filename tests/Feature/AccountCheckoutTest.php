@@ -45,7 +45,7 @@ it('resumes the selected plan after registering without starting checkout', func
         ->set('registerPassword', 'password123')
         ->set('registerPassword_confirmation', 'password123')
         ->call('register')
-        ->assertRedirect('/');
+        ->assertRedirect(route('verification.notice'));
 
     $this->assertAuthenticated();
     Livewire::test('pages::pricing')->assertRedirect('/');

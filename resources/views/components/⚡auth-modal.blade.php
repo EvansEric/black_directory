@@ -3,6 +3,7 @@
 use App\Models\User;
 use App\Services\PendingPlanSelection;
 use App\Services\SubscriptionGating;
+use Illuminate\Auth\Events\Registered;
 use Illuminate\Support\Facades\Auth;
 use Illuminate\Support\Facades\Hash;
 use Illuminate\Support\Facades\Password;
@@ -97,13 +98,15 @@ new class extends Component
             'password' => Hash::make($data['registerPassword']),
         ]);
 
+        event(new Registered($user));
+
         Auth::login($user, true);
 
         Session::regenerate();
 
         $this->reset(['registerName', 'registerEmail', 'registerPassword', 'registerPassword_confirmation']);
 
-        $this->redirect($this->afterAuthenticationUrl());
+        $this->redirect(route('verification.notice'));
     }
 
     public function cancel(): void

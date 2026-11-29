@@ -20,6 +20,7 @@
     class="font-sans text-slate-800 flex flex-col min-h-screen bg-slate-50">
 
     {{ $slot ?? '' }}
+    @yield('content')
 
     @livewireScripts
 </body>

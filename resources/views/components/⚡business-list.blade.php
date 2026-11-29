@@ -1,6 +1,7 @@
 <?php
 
 use App\Models\Business;
+use App\Models\User;
 use App\Services\Geocoder;
 use Illuminate\Support\Facades\Auth;
 use Livewire\Attributes\On;
@@ -32,7 +33,6 @@ new class extends Component
     public ?float $userLng = null;
 
     public const DISTANCES = [5, 10, 25, 50, 100];
-    public const DEFAULT_GUEST_DISTANCE = 25;
 
     #[Url(as: 'insurance')]
     public string $insuranceType = 'any';
@@ -75,7 +75,9 @@ new class extends Component
         }
 
         if ($this->savedOnly && Auth::check()) {
-            $query->whereIn('businesses.id', Auth::user()->savedBusinesses()->select('businesses.id'));
+            /** @var User $user */
+            $user = Auth::user();
+            $query->whereIn('businesses.id', $user->savedBusinesses()->select('businesses.id'));
         }
 
         if ($this->category === 'Insurance' && array_key_exists($this->insuranceType, Business::INSURANCE_TYPES)) {
@@ -120,7 +122,7 @@ new class extends Component
 
         $query->withCount('reviews')->withAvg('reviews', 'rating');
 
-        if ($center && ($this->sortVal === 'nearest' || ($this->zipIsCenter() && $this->sortVal === 'featured'))) {
+        if ($center && in_array($this->sortVal, ['featured', 'nearest'], true)) {
             $query->orderedByDistance();
 
             return $query->paginate(6);
@@ -178,15 +180,6 @@ new class extends Component
         $this->userLng = $lng;
         $this->location = '';
 
-        if (Auth::guest() && $this->radius() === null) {
-            $this->distance = (string) self::DEFAULT_GUEST_DISTANCE;
-        }
-
-        // Sort by distance within the featured and non-featured groups.
-        if ($this->sortVal === 'featured') {
-            $this->sortVal = 'nearest';
-        }
-
         $this->resetPage();
     }
 
@@ -211,9 +204,14 @@ new class extends Component
     #[Computed]
     public function savedIds(): array
     {
-        return Auth::check()
-            ? Auth::user()->savedBusinesses()->pluck('businesses.id')->all()
-            : [];
+        if (! Auth::check()) {
+            return [];
+        }
+
+        /** @var User $user */
+        $user = Auth::user();
+
+        return $user->savedBusinesses()->pluck('businesses.id')->all();
     }
 
     public function toggleSaved(int $businessId): void
@@ -224,7 +222,9 @@ new class extends Component
             return;
         }
 
-        Auth::user()->savedBusinesses()->toggle(Business::query()->findOrFail($businessId)->getKey());
+        /** @var User $user */
+        $user = Auth::user();
+        $user->savedBusinesses()->toggle(Business::query()->findOrFail($businessId)->getKey());
 
         unset($this->savedIds, $this->businesses);
         $this->dispatch('favorites-updated');

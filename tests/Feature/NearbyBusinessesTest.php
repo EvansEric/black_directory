@@ -26,12 +26,14 @@ beforeEach(function () {
     nearbyListing('Unknown Shop', null, null);
 });
 
-it('sorts nearest first once the visitor shares their location', function () {
+it('keeps featured listings first and sorts by distance once the visitor shares their location', function () {
+    Business::where('name', 'Chicago Shop')->update(['subscription_tier' => 'pro']);
+
     Livewire::test('business-list')
         ->call('setLocation', 33.7490, -84.3880)
-        ->assertSet('sortVal', 'nearest')
-        ->set('distance', 'any')
-        ->assertSeeInOrder(['Decatur Shop', 'Macon Shop', 'Chicago Shop', 'Unknown Shop'])
+        ->assertSet('sortVal', 'featured')
+        ->assertSet('distance', 'any')
+        ->assertSeeInOrder(['Chicago Shop', 'Decatur Shop', 'Macon Shop', 'Unknown Shop'])
         ->assertSeeHtml('data-distance-badge');
 });
 
@@ -54,17 +56,17 @@ it('shows featured listings before closer businesses for location and zip search
         ->assertSeeInOrder(['Macon Shop', 'Decatur Shop']);
 });
 
-it('shows only nearby verified businesses to a guest after sharing their location', function () {
+it('shows all distances to a guest after sharing their location', function () {
     nearbyListing('Unverified Shop', 33.75, -84.39)->update(['is_verified' => false]);
 
     Livewire::test('business-list')
         ->call('setLocation', 33.7490, -84.3880)
         ->assertSee('Decatur Shop')
-        ->assertDontSee('Macon Shop')
-        ->assertDontSee('Chicago Shop')
-        ->assertDontSee('Unknown Shop')
+        ->assertSee('Macon Shop')
+        ->assertSee('Chicago Shop')
+        ->assertSee('Unknown Shop')
         ->assertDontSee('Unverified Shop')
-        ->assertSet('distance', '25')
+        ->assertSet('distance', 'any')
         ->assertSeeHtml('data-distance-badge');
 });
 
@@ -95,15 +97,15 @@ it('filters by distance in miles', function () {
         ->assertSee('Chicago Shop');
 });
 
-it('defaults guests to nearby businesses and allows them to choose 5 miles', function () {
+it('defaults guests to any distance and allows them to choose 5 miles', function () {
     nearbyListing('Midtown Shop', 33.7800, -84.3830);
 
     Livewire::test('business-list')
         ->assertSet('distance', 'any')
         ->assertSee('Chicago Shop')
         ->call('setLocation', 33.7490, -84.3880)
-        ->assertSet('distance', '25')
-        ->assertDontSee('Chicago Shop')
+        ->assertSet('distance', 'any')
+        ->assertSee('Chicago Shop')
         ->set('distance', '5')
         ->assertSee('Midtown Shop')
         ->assertDontSee('Decatur Shop')

@@ -221,6 +221,7 @@ class BusinessSubscriptionManager
                     'success_url' => route('subscriptions.success', ['business' => $business->id]).'?session_id={CHECKOUT_SESSION_ID}',
                     'cancel_url' => url('/?subscription=canceled&business_id='.$business->id),
                     'metadata' => $metadata,
+                    'managed_payments' => ['enabled' => false],
                     'payment_method_types' => ['card', 'link'],
                 ]);
 

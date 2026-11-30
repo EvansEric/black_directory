@@ -25,12 +25,12 @@
 
                 <div>
                     <label class="mb-1 block text-xs font-semibold uppercase tracking-wide text-slate-700">New Password</label>
-                    <input type="password" name="password" required class="w-full rounded-xl border border-slate-200 px-3.5 py-2.5 text-sm focus:outline-none focus:ring-2 focus:ring-amber-500">
+                    <x-password-input name="password" required class="rounded-xl border border-slate-200 px-3.5 py-2.5 text-sm focus:outline-none focus:ring-2 focus:ring-amber-500" />
                 </div>
 
                 <div>
                     <label class="mb-1 block text-xs font-semibold uppercase tracking-wide text-slate-700">Confirm Password</label>
-                    <input type="password" name="password_confirmation" required class="w-full rounded-xl border border-slate-200 px-3.5 py-2.5 text-sm focus:outline-none focus:ring-2 focus:ring-amber-500">
+                    <x-password-input name="password_confirmation" required class="rounded-xl border border-slate-200 px-3.5 py-2.5 text-sm focus:outline-none focus:ring-2 focus:ring-amber-500" />
                 </div>
 
                 <button type="submit" class="w-full rounded-xl bg-amber-600 px-4 py-3 text-sm font-bold text-white transition hover:bg-amber-500">

@@ -659,14 +659,13 @@ class extends Component
                                         
                                         <div>
                                             <label for="add-password" class="block text-sm font-semibold text-slate-700 mb-1">Password</label>
-                                            <input 
+                                            <x-password-input
                                                 id="add-password"
-                                                type="password" 
                                                 wire:model="newUserPassword"
                                                 placeholder="Minimum 8 characters"
-                                                class="w-full rounded-lg border border-slate-200 px-3.5 py-2.5 text-sm focus:border-amber-500 focus:outline-none focus:ring-2 focus:ring-amber-500/20"
+                                                class="rounded-lg border border-slate-200 px-3.5 py-2.5 text-sm focus:border-amber-500 focus:outline-none focus:ring-2 focus:ring-amber-500/20"
                                                 required
-                                            >
+                                            />
                                             @error('newUserPassword')
                                                 <p class="mt-1 text-xs text-red-600">{{ $message }}</p>
                                             @enderror
@@ -674,14 +673,13 @@ class extends Component
 
                                         <div>
                                             <label for="add-password-confirm" class="block text-sm font-semibold text-slate-700 mb-1 mt-3">Confirm Password</label>
-                                            <input 
+                                            <x-password-input
                                                 id="add-password-confirm"
-                                                type="password" 
                                                 wire:model="newUserPasswordConfirm"
                                                 placeholder="Confirm password"
-                                                class="w-full rounded-lg border border-slate-200 px-3.5 py-2.5 text-sm focus:border-amber-500 focus:outline-none focus:ring-2 focus:ring-amber-500/20"
+                                                class="rounded-lg border border-slate-200 px-3.5 py-2.5 text-sm focus:border-amber-500 focus:outline-none focus:ring-2 focus:ring-amber-500/20"
                                                 required
-                                            >
+                                            />
                                             @error('newUserPasswordConfirm')
                                                 <p class="mt-1 text-xs text-red-600">{{ $message }}</p>
                                             @enderror
@@ -756,13 +754,12 @@ class extends Component
                                         
                                         <div>
                                             <label for="edit-password" class="block text-sm font-semibold text-slate-700 mb-1">New Password</label>
-                                            <input 
+                                            <x-password-input
                                                 id="edit-password"
-                                                type="password" 
                                                 wire:model="editingUserPassword"
                                                 placeholder="Leave blank to keep current password"
-                                                class="w-full rounded-lg border border-slate-200 px-3.5 py-2.5 text-sm focus:border-amber-500 focus:outline-none focus:ring-2 focus:ring-amber-500/20"
-                                            >
+                                                class="rounded-lg border border-slate-200 px-3.5 py-2.5 text-sm focus:border-amber-500 focus:outline-none focus:ring-2 focus:ring-amber-500/20"
+                                            />
                                             @error('editingUserPassword')
                                                 <p class="mt-1 text-xs text-red-600">{{ $message }}</p>
                                             @enderror
@@ -770,13 +767,12 @@ class extends Component
 
                                         <div>
                                             <label for="edit-password-confirm" class="block text-sm font-semibold text-slate-700 mb-1 mt-3">Confirm Password</label>
-                                            <input 
+                                            <x-password-input
                                                 id="edit-password-confirm"
-                                                type="password" 
                                                 wire:model="editingUserPasswordConfirm"
                                                 placeholder="Confirm new password"
-                                                class="w-full rounded-lg border border-slate-200 px-3.5 py-2.5 text-sm focus:border-amber-500 focus:outline-none focus:ring-2 focus:ring-amber-500/20"
-                                            >
+                                                class="rounded-lg border border-slate-200 px-3.5 py-2.5 text-sm focus:border-amber-500 focus:outline-none focus:ring-2 focus:ring-amber-500/20"
+                                            />
                                             @error('editingUserPasswordConfirm')
                                                 <p class="mt-1 text-xs text-red-600">{{ $message }}</p>
                                             @enderror

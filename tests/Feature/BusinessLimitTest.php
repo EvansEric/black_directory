@@ -14,7 +14,7 @@ function limitedOwner(string $tier): User
     if ($tier !== 'free') {
         Business::create([
             'is_verified' => true,
-            'user_id' => $user->id, 'name' => 'Existing', 'category' => 'Retail & Fashion', 'location' => 'Atlanta, GA',
+            'user_id' => $user->id, 'name' => 'Existing', 'category' => 'Retail & Fashion', 'location' => 'Atlanta, GA', 'address' => '123 Main St', 'zip' => '30303',
             'description' => 'x', 'subscription_tier' => $tier, 'subscription_status' => 'active',
             'subscription_ends_at' => now()->addMonth(),
         ]);
@@ -30,6 +30,8 @@ function submitListing(User $user, string $name)
         ->set('category', 'Retail & Fashion')
         ->set('city', 'Atlanta')
         ->set('state', 'GA')
+        ->set('address', '123 Main St')
+        ->set('zip', '30303')
         ->set('description', 'x')
         ->call('save');
 }
@@ -68,6 +70,8 @@ it('still lets owners edit their only business at the limit', function () {
 
     Livewire::actingAs($user)->test('add-business-modal')
         ->call('editBusiness', $business->id)
+        ->set('address', '123 Main St')
+        ->set('zip', '30303')
         ->set('city', 'Decatur')
         ->set('state', 'GA')
         ->call('save')

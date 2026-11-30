@@ -15,7 +15,7 @@ function businessFor(User $user, array $attributes = []): Business
         'location' => 'Atlanta, GA',
         'address' => '123 Main Street',
         'zip' => '30303',
-        'phone' => '555-0100',
+        'phone' => '(404)555-0100',
         'website' => 'https://example.com',
         'image' => 'businesses/original.webp',
         'description' => 'The original description.',
@@ -66,6 +66,8 @@ it('allows insurance businesses to be listed and filtered by category', function
         ->set('category', 'Insurance')
         ->set('city', 'Atlanta')
         ->set('state', 'GA')
+        ->set('address', '123 Main St')
+        ->set('zip', '30303')
         ->set('description', 'Insurance coverage for local families.')
         ->call('save')
         ->assertDispatched('business-saved');
@@ -136,15 +138,60 @@ it('saves a suite or apartment added after selecting an address', function () {
         ->and($business->fresh()->latitude)->toBe(33.755);
 });
 
-it('requires a street address when a suite or apartment is provided', function () {
+it('requires a street address when listing a business', function () {
     Livewire::actingAs(User::factory()->create())->test('add-business-modal')
         ->set('name', 'Suite Shop')
         ->set('city', 'Atlanta')
         ->set('state', 'GA')
         ->set('description', 'A local shop.')
-        ->set('addressUnit', 'Suite 200')
         ->call('save')
-        ->assertHasErrors(['address' => 'required_with']);
+        ->assertHasErrors(['address' => 'required']);
+});
+
+it('requires a street address when editing a business', function () {
+    $owner = User::factory()->create();
+    $business = businessFor($owner);
+
+    Livewire::actingAs($owner)->test('add-business-modal')
+        ->call('editBusiness', $business->id)
+        ->set('address', '')
+        ->call('save')
+        ->assertHasErrors(['address' => 'required']);
+});
+
+it('requires a ZIP code when listing or editing a business', function () {
+    Livewire::actingAs(User::factory()->create())->test('add-business-modal')
+        ->set('name', 'ZIP Shop')
+        ->set('city', 'Atlanta')
+        ->set('state', 'GA')
+        ->set('address', '123 Main St')
+        ->set('description', 'A local shop.')
+        ->call('save')
+        ->assertHasErrors(['zip' => 'required']);
+
+    $owner = User::factory()->create();
+    $business = businessFor($owner);
+
+    Livewire::actingAs($owner)->test('add-business-modal')
+        ->call('editBusiness', $business->id)
+        ->set('zip', '')
+        ->call('save')
+        ->assertHasErrors(['zip' => 'required']);
+});
+
+it('formats a phone number as (555)555-5555 before saving', function () {
+    Livewire::actingAs(User::factory()->create())->test('add-business-modal')
+        ->set('name', 'Phone Shop')
+        ->set('city', 'Atlanta')
+        ->set('state', 'GA')
+        ->set('address', '123 Main St')
+        ->set('zip', '30303')
+        ->set('phone', '4045551212')
+        ->set('description', 'A local shop.')
+        ->call('save')
+        ->assertHasNoErrors();
+
+    expect(Business::where('name', 'Phone Shop')->firstOrFail()->phone)->toBe('(404)555-1212');
 });
 
 it('leaves existing combined addresses unchanged when editing', function () {
@@ -229,6 +276,8 @@ it('limits how many businesses an owner can add by tier', function () {
         ->set('name', 'Second Business')
         ->set('city', 'Atlanta')
         ->set('state', 'GA')
+        ->set('address', '123 Main St')
+        ->set('zip', '30303')
         ->set('description', 'Another listing.')
         ->call('save')
         ->assertHasErrors('name');
@@ -242,6 +291,8 @@ it('limits how many businesses an owner can add by tier', function () {
         ->set('name', 'Third Business')
         ->set('city', 'Atlanta')
         ->set('state', 'GA')
+        ->set('address', '123 Main St')
+        ->set('zip', '30303')
         ->set('description', 'Another listing.')
         ->call('save')
         ->assertHasNoErrors();

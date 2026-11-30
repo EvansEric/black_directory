@@ -179,6 +179,8 @@ it('keeps a new listing on the free plan until it is verified', function () {
         ->set('category', 'Retail & Fashion')
         ->set('city', 'Atlanta')
         ->set('state', 'GA')
+        ->set('address', '123 Main St')
+        ->set('zip', '30303')
         ->set('description', 'Hello')
         ->call('save')
         ->assertHasNoErrors();

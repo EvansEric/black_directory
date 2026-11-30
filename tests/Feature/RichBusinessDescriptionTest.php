@@ -16,6 +16,8 @@ function descriptionBusiness(string $tier, string $description = 'Plain descript
         'name' => 'Description Shop',
         'category' => 'Retail & Fashion',
         'location' => 'Atlanta, GA',
+        'address' => '123 Main St',
+        'zip' => '30303',
         'description' => $description,
         'is_verified' => true,
         'subscription_tier' => $tier,
@@ -31,6 +33,8 @@ it('offers rich formatting and saves it for Standard and Pro listings', function
         ->call('editBusiness', $business->id)
         ->assertSee('Description formatting')
         ->set('description', $description)
+        ->assertSeeHtml('<strong>quality</strong>')
+        ->assertSeeHtml('<em>service</em>')
         ->call('save')
         ->assertHasNoErrors();
 
@@ -44,6 +48,15 @@ it('offers rich formatting and saves it for Standard and Pro listings', function
         ->assertSeeHtml('<ol>')
         ->assertSeeHtml('<li>First item</li>');
 })->with(['standard', 'pro']);
+
+it('preserves line breaks in formatted descriptions', function () {
+    $business = descriptionBusiness('standard', "First line\nSecond line");
+    $business->update(['has_rich_description' => true]);
+
+    Livewire::test('business-details-modal')
+        ->call('open', $business->id)
+        ->assertSeeHtml("First line<br />\nSecond line");
+});
 
 it('keeps Free descriptions plain and visible', function () {
     $business = descriptionBusiness('free');
@@ -129,6 +142,8 @@ it('keeps paid features unavailable on a first unverified listing', function (st
         ->set('name', 'First Shop')
         ->set('city', 'Atlanta')
         ->set('state', 'GA')
+        ->set('address', '123 Main St')
+        ->set('zip', '30303')
         ->set('description', 'Our **shop**')
         ->set('website', 'https://example.com')
         ->set('image', UploadedFile::fake()->image('logo.jpg'))
@@ -150,6 +165,8 @@ it('gives additional Pro listings Standard features only after verification', fu
         ->set('name', 'Second Shop')
         ->set('city', 'Atlanta')
         ->set('state', 'GA')
+        ->set('address', '123 Main St')
+        ->set('zip', '30303')
         ->set('description', 'Our **second** shop')
         ->set('website', 'https://example.com')
         ->set('image', UploadedFile::fake()->image('logo.jpg'))

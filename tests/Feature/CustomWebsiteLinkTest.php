@@ -14,6 +14,8 @@ function websiteForm($component)
         ->set('category', 'Retail & Fashion')
         ->set('city', 'Atlanta')
         ->set('state', 'GA')
+        ->set('address', '123 Main St')
+        ->set('zip', '30303')
         ->set('description', 'Hello')
         ->set('website', 'https://linked.example.com');
 }

@@ -46,10 +46,10 @@ new class extends Component
             'category' => ['required', 'string'],
             'city' => ['required', 'string', 'max:100'],
             'state' => ['required', 'string', 'size:2', 'alpha'],
-            'address' => ['nullable', 'required_with:addressUnit', 'string', 'max:255'],
+            'address' => ['required', 'string', 'max:255'],
             'addressUnit' => ['nullable', 'string', 'max:100'],
-            'zip' => ['nullable', 'string', 'max:20'],
-            'phone' => ['nullable', 'string', 'max:30'],
+            'zip' => ['required', 'string', 'regex:/^\d{5}(?:-\d{4})?$/'],
+            'phone' => ['nullable', 'string', 'regex:/^\(\d{3}\)\d{3}-\d{4}$/'],
             'website' => ['nullable', 'url', 'starts_with:http://,https://', 'max:255'],
             'facebookUrl' => ['nullable', 'url', 'starts_with:http://,https://', 'max:255'],
             'instagramUrl' => ['nullable', 'url', 'starts_with:http://,https://', 'max:255'],
@@ -91,6 +91,7 @@ new class extends Component
             return;
         }
 
+        $this->phone = $this->formattedPhone($this->phone);
         $data = $this->validate();
         $data['state'] = strtoupper($data['state']);
         $data['address_unit'] = filled($data['addressUnit'] ?? null) ? trim($data['addressUnit']) : null;
@@ -264,6 +265,21 @@ new class extends Component
         $this->resetValidation(['address', 'city', 'state', 'zip']);
     }
 
+    private function formattedPhone(string $phone): string
+    {
+        $digits = preg_replace('/\D/', '', $phone) ?? '';
+
+        if (strlen($digits) === 11 && str_starts_with($digits, '1')) {
+            $digits = substr($digits, 1);
+        }
+
+        if (strlen($digits) !== 10) {
+            return trim($phone);
+        }
+
+        return sprintf('(%s)%s-%s', substr($digits, 0, 3), substr($digits, 3, 3), substr($digits, 6));
+    }
+
     public function clearAddressCoordinates(): void
     {
         $this->latitude = null;
@@ -320,6 +336,11 @@ new class extends Component
         $target = preg_match('/^[a-z0-9-]+$/', $slug) ? route('business.link', $slug) : trim($this->website);
 
         return app(QrCodeGenerator::class)->svg($target);
+    }
+
+    public function descriptionPreview(): string
+    {
+        return app(BusinessDescription::class)->format($this->description);
     }
 
     public function canEditWebsite(): bool
@@ -425,7 +446,7 @@ new class extends Component
     {
         $user = Auth::user();
         
-        if ($user?->is_admin) {
+        if ($user?->is_admin || $user?->is_super_admin) {
             return true;
         }
 
@@ -577,7 +598,7 @@ new class extends Component
                 data-details-url="{{ route('places.show', ['place' => '__PLACE__']) }}"
                 class="relative"
             >
-                <label for="business-address" class="block text-xs font-semibold text-slate-700 mb-1">Street Address</label>
+                <label for="business-address" class="block text-xs font-semibold text-slate-700 mb-1">Street Address *</label>
                 <input id="business-address" x-ref="address" type="text" wire:model="address" @input.debounce.300ms="clearCoordinates()" placeholder="Start typing a street address"
                        autocomplete="address-line1" aria-describedby="address-autocomplete-help"
                        @input="search($event.target.value)"
@@ -586,12 +607,13 @@ new class extends Component
                        @keydown.enter.prevent="chooseActive()"
                        @keydown.escape.prevent="close()"
                        @blur="closeAfterDelay()"
+                       required
                        class="w-full px-3.5 py-2.5 rounded-xl border border-slate-200 text-sm focus:ring-2 focus:ring-amber-500 focus:outline-none">
                 <p id="address-autocomplete-help" class="mt-1 text-xs text-slate-500">Select a suggested address to fill in the location details.</p>
                 <div
                     x-show="open"
                     x-cloak
-                    class="absolute z-[1100] mt-1 w-full overflow-hidden rounded-xl border border-slate-200 bg-white shadow-xl"
+                    class="absolute z-1100 mt-1 w-full overflow-hidden rounded-xl border border-slate-200 bg-white shadow-xl"
                     role="listbox"
                 >
                     <template x-for="(suggestion, index) in suggestions" :key="suggestion.place_id">
@@ -625,15 +647,35 @@ new class extends Component
 
             <div class="grid grid-cols-1 sm:grid-cols-2 gap-4">
                 <div>
-                    <label class="block text-xs font-semibold text-slate-700 mb-1">ZIP Code</label>
-                    <input type="text" wire:model="zip" placeholder="e.g. 30303"
+                    <label class="block text-xs font-semibold text-slate-700 mb-1">ZIP Code *</label>
+                    <input type="text" wire:model="zip" placeholder="e.g. 30303" required inputmode="numeric" maxlength="10" autocomplete="postal-code"
                            class="w-full px-3.5 py-2.5 rounded-xl border border-slate-200 text-sm focus:ring-2 focus:ring-amber-500 focus:outline-none">
                     @error('zip') <p class="text-red-500 text-xs mt-1">{{ $message }}</p> @enderror
                 </div>
                 <div>
                     <label class="block text-xs font-semibold text-slate-700 mb-1">Phone Number</label>
-                    <input type="tel" wire:model="phone" placeholder="(555) 000-0000"
-                           class="w-full px-3.5 py-2.5 rounded-xl border border-slate-200 text-sm focus:ring-2 focus:ring-amber-500 focus:outline-none">
+                    <input
+                        type="tel"
+                        wire:model.defer="phone"
+                        x-data="{
+                            placeholder: '(555)555-5555',
+                            format(value) {
+                                const digits = value.replace(/\D/g, '').replace(/^1(?=\d{10}$)/, '').slice(0, 10);
+
+                                if (digits.length <= 3) return digits.length ? `(${digits}` : '';
+                                if (digits.length <= 6) return `(${digits.slice(0, 3)})${digits.slice(3)}`;
+
+                                return `(${digits.slice(0, 3)})${digits.slice(3, 6)}-${digits.slice(6)}`;
+                            }
+                        }"
+                        x-bind:placeholder="placeholder"
+                        x-on:focus="$wire.phone = format($wire.phone); $event.target.value = $wire.phone; placeholder = ''"
+                        x-on:input="$event.target.value = $wire.phone = format($event.target.value)"
+                        autocomplete="tel"
+                        inputmode="tel"
+                        maxlength="14"
+                        class="w-full px-3.5 py-2.5 rounded-xl border border-slate-200 text-sm placeholder:transition-colors focus:placeholder:text-transparent focus:ring-2 focus:ring-amber-500 focus:outline-none">
+                    @error('phone') <p class="text-red-500 text-xs mt-1">{{ $message }}</p> @enderror
                 </div>
             </div>
 
@@ -791,9 +833,15 @@ new class extends Component
                 @else
                     <p class="mb-2 text-xs text-slate-500">Plain text. Upgrade to Standard to format your description.</p>
                 @endif
-                <textarea x-ref="description" wire:model="description" rows="3" placeholder="Tell customers about your mission, services, or products..."
+                <textarea x-ref="description" wire:model.live.debounce.300ms="description" rows="5" placeholder="Tell customers about your mission, services, or products..."
                           class="w-full px-3.5 py-2.5 rounded-xl border border-slate-200 text-sm focus:ring-2 focus:ring-amber-500 focus:outline-none"></textarea>
                 @error('description') <p class="text-red-500 text-xs mt-1">{{ $message }}</p> @enderror
+                @if ($this->canEditRichDescription() && filled($description))
+                    <div class="mt-3 rounded-xl border border-slate-200 bg-slate-50 p-3">
+                        <p class="mb-2 text-xs font-bold uppercase tracking-wide text-slate-500">Preview</p>
+                        <div class="rich-description text-sm leading-relaxed text-slate-700" data-description-preview>{!! $this->descriptionPreview() !!}</div>
+                    </div>
+                @endif
             </div>
             </fieldset>
             </div>

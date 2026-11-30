@@ -20,7 +20,7 @@
 
             <h2 class="mt-8 text-xl font-bold text-slate-900">About {{ $business->name }}</h2>
             @if ($business->has_rich_description && $business->canAccessDescription())
-                <div class="mt-3 text-slate-600 [&_p+p]:mt-3 [&_ul]:list-disc [&_ul]:pl-5 [&_ol]:list-decimal [&_ol]:pl-5">{!! app(\App\Services\BusinessDescription::class)->formatted($business) !!}</div>
+                <div class="rich-description mt-3 text-slate-600">{!! app(\App\Services\BusinessDescription::class)->formatted($business) !!}</div>
             @else
                 <p class="mt-3 whitespace-pre-line text-slate-600">{{ app(\App\Services\BusinessDescription::class)->plainText($business) }}</p>
             @endif

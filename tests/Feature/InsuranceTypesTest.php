@@ -14,6 +14,8 @@ function fillInsuranceForm($component, string $category = 'Insurance')
         ->set('category', $category)
         ->set('city', 'Atlanta')
         ->set('state', 'GA')
+        ->set('address', '123 Main St')
+        ->set('zip', '30303')
         ->set('description', 'We protect families.');
 }
 
@@ -48,7 +50,7 @@ it('loads and updates insurance types when editing', function () {
     $business = Business::create([
         'is_verified' => true,
         'user_id' => $user->id, 'name' => 'Safe Harbor', 'category' => 'Insurance',
-        'location' => 'Atlanta, GA', 'city' => 'Atlanta', 'state' => 'GA',
+        'location' => 'Atlanta, GA', 'address' => '123 Main St', 'city' => 'Atlanta', 'state' => 'GA', 'zip' => '30303',
         'description' => 'Cover.', 'insurance_types' => ['life'],
     ]);
 

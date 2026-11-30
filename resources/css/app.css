@@ -171,6 +171,39 @@ button, input, select {
     display: none !important;
 }
 
+.rich-description > * + * {
+    margin-top: 0.75rem;
+}
+
+.rich-description ul,
+.rich-description ol {
+    margin-block: 0.5rem;
+    padding-left: 1.25rem;
+}
+
+.rich-description ul {
+    list-style: disc;
+}
+
+.rich-description ol {
+    list-style: decimal;
+}
+
+.rich-description a {
+    color: #b45309;
+    font-weight: 600;
+    text-decoration: underline;
+}
+
+.rich-description strong {
+    color: #0f172a;
+    font-weight: 700;
+}
+
+.dark .rich-description strong {
+    color: #f8fafc;
+}
+
 .dark footer {
     background-color: #14110f !important;
     color: #94a3b8;

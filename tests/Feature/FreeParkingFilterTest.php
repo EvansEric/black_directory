@@ -66,6 +66,8 @@ it('lets an owner set free parking for a food business and clears it for other c
         ->set('category', 'Dining & Food')
         ->set('city', 'Atlanta')
         ->set('state', 'GA')
+        ->set('address', '123 Main St')
+        ->set('zip', '30303')
         ->set('description', 'Good food.')
         ->set('freeParking', '1')
         ->call('save')
@@ -80,6 +82,8 @@ it('lets an owner set free parking for a food business and clears it for other c
         ->set('category', 'Beauty & Barber')
         ->set('city', 'Atlanta')
         ->set('state', 'GA')
+        ->set('address', '123 Main St')
+        ->set('zip', '30303')
         ->set('description', 'Cuts.')
         ->set('freeParking', '1')
         ->call('save')
@@ -98,6 +102,8 @@ it('loads and updates free parking when editing a listing', function () {
         'city' => 'Atlanta',
         'state' => 'GA',
         'location' => 'Atlanta, GA',
+        'address' => '123 Main St',
+        'zip' => '30303',
         'description' => 'Test listing.',
         'free_parking' => true,
     ]);

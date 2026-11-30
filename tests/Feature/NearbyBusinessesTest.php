@@ -190,6 +190,8 @@ it('stores coordinates when a listing is saved', function () {
         ->set('category', 'Retail & Fashion')
         ->set('city', 'Atlanta')
         ->set('state', 'GA')
+        ->set('address', '123 Main St')
+        ->set('zip', '30303')
         ->set('description', 'x')
         ->call('save')
         ->assertHasNoErrors();

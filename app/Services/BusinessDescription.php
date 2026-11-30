@@ -9,9 +9,17 @@ class BusinessDescription
 {
     public function formatted(Business $business): string
     {
-        return Str::markdown($business->description, [
+        return $this->format($business->description);
+    }
+
+    public function format(string $description): string
+    {
+        return Str::markdown($description, [
             'html_input' => 'escape',
             'allow_unsafe_links' => false,
+            'renderer' => [
+                'soft_break' => "<br />\n",
+            ],
         ]);
     }
 

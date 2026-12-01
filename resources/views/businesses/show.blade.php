@@ -43,6 +43,13 @@
                 </ul>
             @endif
 
+            @if ($business->canAccessVCard())
+                <a href="{{ route('businesses.card', $business) }}" class="mt-8 flex items-center justify-center gap-2 rounded-xl bg-amber-600 px-4 py-3 font-bold text-white hover:bg-amber-500">
+                    <i class="fa-solid fa-address-card" aria-hidden="true"></i>
+                    View virtual business card
+                </a>
+            @endif
+
             <h2 class="mt-8 text-xl font-bold text-slate-900">Verified customer reviews</h2>
             <p class="mt-3 text-slate-600">
                 {{ $business->reviews_count ? number_format($business->reviews_avg_rating, 1).' out of 5 ('.$business->reviews_count.' verified reviews)' : 'Not yet rated' }}

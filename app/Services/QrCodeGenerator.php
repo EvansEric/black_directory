@@ -20,8 +20,17 @@ class QrCodeGenerator
             return null;
         }
 
-        $writer = new Writer(new ImageRenderer(new RendererStyle($size, 2), new SvgImageBackEnd()));
+        return $this->svgContent($url, $size);
+    }
 
-        return $writer->writeString($url);
+    public function svgContent(string $content, int $size = 240): ?string
+    {
+        if ($content === '') {
+            return null;
+        }
+
+        $writer = new Writer(new ImageRenderer(new RendererStyle($size, 2), new SvgImageBackEnd));
+
+        return $writer->writeString($content);
     }
 }

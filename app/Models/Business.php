@@ -229,6 +229,15 @@ class Business extends Model
         return SubscriptionGating::canAccessDescription($this);
     }
 
+    public function canAccessVCard(): bool
+    {
+        if ($this->user?->is_admin) {
+            return true;
+        }
+
+        return SubscriptionGating::canAccessVCard($this);
+    }
+
     public function isFeatured(): bool
     {
         return SubscriptionGating::canAccessPrioritySearch($this);

@@ -47,7 +47,7 @@ class SubscriptionGating
             'annual_price' => 95.90,
             'stripe_monthly_price_id' => 'price_pro_monthly',
             'stripe_annual_price_id' => 'price_pro_annual',
-            'features' => ['Up to 5 Business Listings', 'Priority Search Placement', 'Featured in Search Results with a Featured Badge', 'All Standard Features'],
+            'features' => ['Up to 5 Business Listings', 'Priority Search Placement', 'Featured in Search Results with a Featured Badge', 'Virtual Business Card with QR Code', 'All Standard Features'],
             'priority' => 2,
         ],
     ];
@@ -139,6 +139,11 @@ class SubscriptionGating
         return self::hasStandardFeatures($listing);
     }
 
+    public static function canAccessVCard(?Business $listing): bool
+    {
+        return self::getEffectiveTier($listing) === self::TIER_PRO;
+    }
+
     private static function hasStandardFeatures(?Business $listing): bool
     {
         if (! $listing || ! $listing->is_verified) {
@@ -185,6 +190,7 @@ class SubscriptionGating
             'custom_url', 'website', 'custom_link' => self::canAccessCustomUrl($listing),
             'social_links' => self::canAccessSocialLinks($listing),
             'description' => self::canAccessDescription($listing),
+            'vcard', 'v_card' => self::canAccessVCard($listing),
             'priority_search', 'priority' => self::canAccessPrioritySearch($listing),
             default => false,
         };

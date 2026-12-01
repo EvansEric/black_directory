@@ -2,8 +2,10 @@
 
 use App\Http\Controllers\Admin\BusinessVerificationController;
 use App\Http\Controllers\Admin\ReviewVerificationController;
+use App\Http\Controllers\BusinessCardController;
 use App\Http\Controllers\BusinessLinkController;
 use App\Http\Controllers\BusinessProfileController;
+use App\Http\Controllers\BusinessVCardController;
 use App\Http\Controllers\GoogleAuthController;
 use App\Http\Controllers\PasswordResetController;
 use App\Http\Controllers\PlacesAutocompleteController;
@@ -27,6 +29,8 @@ Route::get('/sitemaps/businesses/{page}.xml', [SitemapController::class, 'busine
 Route::redirect('/login', '/')->name('login');
 Route::get('/b/{slug}', BusinessLinkController::class)->where('slug', '[a-z0-9-]+')->name('business.link');
 Route::get('/businesses/{business}', BusinessProfileController::class)->name('businesses.show');
+Route::get('/businesses/{business}/card', BusinessCardController::class)->name('businesses.card');
+Route::get('/businesses/{business}/vcard', BusinessVCardController::class)->name('businesses.vcard');
 Route::get('/businesses/{business}/reviews', [ReviewController::class, 'index'])->name('reviews.index');
 
 Route::middleware('admin')->prefix('admin')->name('admin.')->group(function () {

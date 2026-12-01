@@ -2,12 +2,12 @@
 
 return [
     'name' => 'Noir Directory',
-    'description' => 'Discover Black-owned businesses near you. Find local restaurants, shops, professionals, and services with Noir Directory.',
+    'description' => 'Discover and support Black-owned businesses near you. Find local restaurants, shops, beauty services, professionals, and trusted community services.',
     'image' => 'images/default_image_for_businesses.jpeg',
     'pages' => [
         'home' => [
             'title' => 'Black-Owned Businesses Near You | Noir Directory',
-            'description' => 'Discover Black-owned businesses near you. Explore local restaurants, shops, beauty services, and professionals, and support your community.',
+            'description' => 'Discover and support Black-owned businesses near you. Find local restaurants, shops, beauty services, professionals, and trusted community services.',
         ],
         'pricing' => [
             'title' => 'Business Listing Plans & Pricing | Noir Directory',

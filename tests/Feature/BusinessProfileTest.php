@@ -25,12 +25,25 @@ it('shows a regular user profile link above the current plan', function () {
         ->and($profilePosition)->toBeLessThan($planPosition);
 });
 
-it('does not show the profile link to admins', function () {
+it('shows settings directly below the regular user profile link', function () {
+    $user = User::factory()->create();
+
+    $html = Livewire::actingAs($user)->test('navigation')->html();
+    $profilePosition = strpos($html, route('profile'));
+    $settingsPosition = strpos($html, route('settings'));
+
+    expect($profilePosition)->not->toBeFalse()
+        ->and($settingsPosition)->toBeGreaterThan($profilePosition)
+        ->and(substr($html, $profilePosition, $settingsPosition - $profilePosition))->not->toContain('data-current-plan');
+});
+
+it('does not show the profile link to admins but does show settings', function () {
     $admin = User::factory()->create(['is_admin' => true]);
 
     Livewire::actingAs($admin)->test('navigation')
         ->assertDontSee(route('profile'), false)
-        ->assertDontSee('Business Profile');
+        ->assertDontSee('Business Profile')
+        ->assertSee(route('settings'), false);
 });
 
 it('lists owned businesses and provides add and edit controls', function () {
@@ -63,12 +76,12 @@ it('lists owned businesses and provides add and edit controls', function () {
         ->assertSee('Free plan');
 });
 
-it('lets regular users upload and remove an avatar below the profile link', function () {
+it('lets users upload and remove an avatar from settings', function () {
     Storage::fake('public');
     $user = User::factory()->create();
 
     $component = Livewire::actingAs($user)
-        ->test('navigation')
+        ->test('pages::settings')
         ->assertSee('data-avatar-control', false)
         ->set('avatarUpload', UploadedFile::fake()->image('avatar.jpg'));
 
@@ -83,11 +96,12 @@ it('lets regular users upload and remove an avatar below the profile link', func
     Storage::disk('public')->assertMissing($avatar);
 });
 
-it('does not expose avatar editing to admins', function () {
+it('allows admins to manage their account settings', function () {
     $admin = User::factory()->create(['is_admin' => true]);
 
-    Livewire::actingAs($admin)
-        ->test('navigation')
-        ->assertDontSee('data-avatar-control', false)
-        ->assertDontSee('Add avatar');
+    $this->actingAs($admin)
+        ->get(route('settings'))
+        ->assertOk()
+        ->assertSee('Account settings')
+        ->assertSee('Delete Account');
 });

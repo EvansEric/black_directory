@@ -2,6 +2,8 @@
 
 use App\Models\User;
 use App\Models\Business;
+use App\Services\AccountDeletionService;
+use App\Services\AdminUserPlanService;
 use App\Services\SubscriptionGating;
 use Illuminate\Support\Facades\Auth;
 use Illuminate\Support\Facades\DB;
@@ -173,7 +175,7 @@ class extends Component
     #[Computed]
     public function users()
     {
-        return User::where('is_admin', false)->latest()->paginate(10);
+        return User::with('businesses')->where('is_admin', false)->latest()->paginate(10);
     }
 
     public function filterBusinesses(): void
@@ -289,13 +291,21 @@ class extends Component
         session()->flash('status', "{$user->name} has been {$status}.");
     }
 
-    public function deleteUser(int $userId): void
+    public function deleteUser(int $userId, AccountDeletionService $accounts): void
     {
         $user = User::findOrFail($userId);
         abort_unless(Auth::user()->is_admin, 403);
         abort_if($user->id === Auth::id(), 403);
-        $user->delete();
+        $accounts->delete($user);
         session()->flash('status', 'User deleted successfully.');
+    }
+
+    public function upgradeUserTier(int $userId, string $tier, AdminUserPlanService $plans): void
+    {
+        abort_unless(Auth::user()->is_super_admin, 403);
+
+        $plans->upgrade(User::findOrFail($userId), $tier);
+        session()->flash('status', 'User plan upgraded successfully.');
     }
 
     public function makeSuperAdmin(int $userId): void
@@ -816,6 +826,7 @@ class extends Component
                                     <tr class="border-b border-slate-200 bg-slate-50">
                                         <th class="px-6 py-4 text-left text-xs font-semibold uppercase text-slate-700">Name</th>
                                         <th class="px-6 py-4 text-left text-xs font-semibold uppercase text-slate-700">Email</th>
+                                        <th class="px-6 py-4 text-left text-xs font-semibold uppercase text-slate-700">Plan</th>
                                         <th class="px-6 py-4 text-left text-xs font-semibold uppercase text-slate-700">Status</th>
                                         <th class="px-6 py-4 text-left text-xs font-semibold uppercase text-slate-700">Joined</th>
                                         <th class="px-6 py-4 text-right text-xs font-semibold uppercase text-slate-700">Actions</th>
@@ -835,6 +846,12 @@ class extends Component
                                                 </div>
                                             </td>
                                             <td class="px-6 py-4 text-sm text-slate-600">{{ $user->email }}</td>
+                                            <td class="px-6 py-4 text-sm">
+                                                @php $userTier = SubscriptionGating::getOwnerTier($user); @endphp
+                                                <span class="inline-flex items-center rounded-full bg-slate-100 px-3 py-1 text-xs font-bold text-slate-800">
+                                                    {{ SubscriptionGating::TIERS[$userTier]['name'] }}
+                                                </span>
+                                            </td>
                                             <td class="px-6 py-4 text-sm">
                                                 @if ($user->is_admin)
                                                     <span class="inline-flex items-center rounded-full bg-blue-100 px-3 py-1 text-xs font-bold text-blue-800">
@@ -861,6 +878,34 @@ class extends Component
                                                     >
                                                         <i class="fa-solid fa-pen"></i>
                                                     </button>
+                                                    @if (Auth::user()->is_super_admin)
+                                                        @if ($userTier === SubscriptionGating::TIER_FREE)
+                                                            <button
+                                                                type="button"
+                                                                wire:click="upgradeUserTier({{ $user->id }}, '{{ SubscriptionGating::TIER_STANDARD }}')"
+                                                                data-toastr-confirm="Upgrade {{ $user->name }} to Standard?"
+                                                                data-toastr-type="warning"
+                                                                data-toastr-confirm-label="Upgrade to Standard"
+                                                                class="rounded-lg bg-blue-600 px-3 py-1.5 text-xs font-bold text-white hover:bg-blue-500 transition"
+                                                                title="Upgrade to Standard"
+                                                            >
+                                                                Standard
+                                                            </button>
+                                                        @endif
+                                                        @if ($userTier !== SubscriptionGating::TIER_PRO)
+                                                            <button
+                                                                type="button"
+                                                                wire:click="upgradeUserTier({{ $user->id }}, '{{ SubscriptionGating::TIER_PRO }}')"
+                                                                data-toastr-confirm="Upgrade {{ $user->name }} to Pro?"
+                                                                data-toastr-type="warning"
+                                                                data-toastr-confirm-label="Upgrade to Pro"
+                                                                class="rounded-lg bg-amber-600 px-3 py-1.5 text-xs font-bold text-white hover:bg-amber-500 transition"
+                                                                title="Upgrade to Pro"
+                                                            >
+                                                                Pro
+                                                            </button>
+                                                        @endif
+                                                    @endif
                                                     @if ($user->is_active ?? true)
                                                         <button
                                                             type="button"
@@ -902,7 +947,7 @@ class extends Component
                                         </tr>
                                     @empty
                                         <tr>
-                                            <td colspan="5" class="px-6 py-12 text-center">
+                                            <td colspan="6" class="px-6 py-12 text-center">
                                                 <i class="fa-solid fa-inbox text-4xl text-slate-300 mb-4 block"></i>
                                                 <p class="text-slate-500">No non-admin users found.</p>
                                             </td>

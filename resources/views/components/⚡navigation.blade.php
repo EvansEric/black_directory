@@ -2,19 +2,14 @@
 
 use Illuminate\Support\Facades\Auth;
 use Illuminate\Support\Facades\Session;
-use Illuminate\Support\Facades\Storage;
 use Livewire\Attributes\On;
 use Livewire\Attributes\Url;
 use Livewire\Component;
-use Livewire\WithFileUploads;
 
 new class extends Component
 {
-    use WithFileUploads;
-
     #[Url(as: 'saved')]
     public bool $savedActive = false;
-    public $avatarUpload;
 
     public function savedCount(): int
     {
@@ -35,6 +30,7 @@ new class extends Component
 
     #[On('business-updated')]
     #[On('plan-updated')]
+    #[On('avatar-updated')]
     public function refreshPlan(): void
     {
         // Listening re-renders the component so the Current plan row stays current.
@@ -56,39 +52,6 @@ new class extends Component
         $this->redirect('/');
     }
 
-    public function updatedAvatarUpload(): void
-    {
-        $user = Auth::user();
-        abort_unless($user && ! $user->is_admin, 403);
-
-        $this->validate([
-            'avatarUpload' => ['required', 'image', 'mimes:jpg,jpeg,png,webp', 'max:2048'],
-        ]);
-
-        $path = $this->avatarUpload->store('avatars', 'public');
-        $previousAvatar = $user->avatar;
-
-        $user->forceFill(['avatar' => $path])->save();
-
-        if ($previousAvatar && ! str_starts_with($previousAvatar, 'http')) {
-            Storage::disk('public')->delete($previousAvatar);
-        }
-
-        $this->reset('avatarUpload');
-        $user->refresh();
-    }
-
-    public function removeAvatar(): void
-    {
-        $user = Auth::user();
-        abort_unless($user && ! $user->is_admin, 403);
-
-        if ($user->avatar && ! str_starts_with($user->avatar, 'http')) {
-            Storage::disk('public')->delete($user->avatar);
-        }
-
-        $user->forceFill(['avatar' => null])->save();
-    }
 }; ?>
 
 <header class="sticky top-0 z-40 border-b border-amber-900/10 bg-white/95 text-slate-900 backdrop-blur-md">
@@ -177,35 +140,9 @@ new class extends Component
                                 <a href="{{ route('profile') }}" class="block border-b border-slate-100 px-4 py-2 text-xs font-medium text-slate-700 transition hover:bg-slate-50">
                                     <i class="fa-solid fa-store mr-2"></i> Business Profile
                                 </a>
-                                <div class="border-b border-slate-100 px-4 py-3" data-avatar-control>
-                                    <label class="mb-2 block text-[10px] font-semibold uppercase tracking-wide text-slate-400">Profile avatar</label>
-                                    <div class="flex items-center gap-2">
-                                        <label for="avatar-upload-{{ auth()->id() }}" class="min-w-0 flex-1 cursor-pointer rounded-lg bg-slate-100 px-3 py-1.5 text-center text-[11px] font-bold text-slate-700 transition hover:bg-slate-200">
-                                            <i class="fa-solid fa-camera mr-1"></i>{{ auth()->user()->avatar ? 'Change avatar' : 'Add avatar' }}
-                                        </label>
-                                        <input
-                                            id="avatar-upload-{{ auth()->id() }}"
-                                            wire:model.live="avatarUpload"
-                                            type="file"
-                                            accept="image/jpeg,image/png,image/webp"
-                                            class="sr-only"
-                                            aria-label="Upload profile avatar"
-                                        >
-                                        @if (auth()->user()->avatar)
-                                            <button
-                                                type="button"
-                                                wire:click="removeAvatar"
-                                                class="rounded-lg px-2 py-1.5 text-[11px] font-bold text-red-600 transition hover:bg-red-50"
-                                            >
-                                                Remove
-                                            </button>
-                                        @endif
-                                    </div>
-                                    <p class="mt-2 text-[10px] text-slate-400">JPG, PNG or WebP. Maximum 2 MB.</p>
-                                    @error('avatarUpload')
-                                        <p class="mt-1 text-[10px] font-semibold text-red-600">{{ $message }}</p>
-                                    @enderror
-                                </div>
+                                <a href="{{ route('settings') }}" class="block border-b border-slate-100 px-4 py-2 text-xs font-medium text-slate-700 transition hover:bg-slate-50">
+                                    <i class="fa-solid fa-gear mr-2"></i> Settings
+                                </a>
                                 <div class="flex items-center justify-between px-4 py-2 border-b border-slate-100" data-current-plan>
                                     <span>
                                         <span class="block text-[10px] font-semibold uppercase tracking-wide text-slate-400">Current plan</span>
@@ -235,6 +172,9 @@ new class extends Component
                             @if (auth()->user()->is_admin)
                                 <a href="{{ route('admin.dashboard') }}" class="block px-4 py-2 text-xs font-medium text-slate-700 hover:bg-slate-50 transition">
                                     <i class="fa-solid fa-shield-halved mr-2"></i> Admin Dashboard
+                                </a>
+                                <a href="{{ route('settings') }}" class="block px-4 py-2 text-xs font-medium text-slate-700 hover:bg-slate-50 transition">
+                                    <i class="fa-solid fa-gear mr-2"></i> Settings
                                 </a>
                             @endif
                             <button

@@ -61,6 +61,7 @@ Route::middleware('auth')->group(function () {
     Route::post('/businesses/{business}/reviews', [ReviewController::class, 'store'])
         ->middleware('throttle:10,1')->name('reviews.store');
     Route::livewire('/profile', 'pages::profile')->name('profile');
+    Route::livewire('/settings', 'pages::settings')->name('settings');
     Route::get('/places/autocomplete', [PlacesAutocompleteController::class, 'index'])
         ->middleware('throttle:60,1')->name('places.autocomplete');
     Route::get('/places/{place}', [PlacesAutocompleteController::class, 'show'])

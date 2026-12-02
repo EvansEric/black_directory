@@ -420,7 +420,14 @@ new class extends Component
             @foreach ($this->businesses as $business)
                 <div
                     wire:key="business-{{ $business->id }}"
-                    x-data
+                    @php
+                        $foodPhotos = $business->availableFoodPhotos();
+                        $foodPhotoUrls = array_map(fn (string $photo): string => asset('storage/'.$photo), $foodPhotos);
+                    @endphp
+                    x-data="{ lightboxOpen: false, currentPhoto: 0, photos: @js($foodPhotoUrls) }"
+                    @keydown.escape.window="lightboxOpen = false"
+                    @keydown.left.window="if (lightboxOpen) currentPhoto = (currentPhoto - 1 + photos.length) % photos.length"
+                    @keydown.right.window="if (lightboxOpen) currentPhoto = (currentPhoto + 1) % photos.length"
                     @click="if (! $event.target.closest('a, button')) $dispatch('open-business-details', { businessId: {{ $business->id }} })"
                     class="cursor-pointer bg-white rounded-2xl border border-slate-200/80 overflow-hidden shadow-sm hover:shadow-xl transition-all duration-300 flex flex-col group"
                 >
@@ -428,6 +435,16 @@ new class extends Component
                         <img src="{{ ($business->canAccessLogo() && $business->image) ? asset('storage/' . $business->image) : asset('images/default_image_for_businesses.jpeg') }}"
                             alt="{{ $business->name }}" class="w-full h-full object-cover group-hover:scale-105 transition-transform duration-500">
                         <div class="absolute inset-0 bg-linear-to-t from-slate-900/60 via-transparent to-transparent"></div>
+                        @if ($foodPhotos)
+                            <button
+                                type="button"
+                                @click.stop="lightboxOpen = true; currentPhoto = 0"
+                                class="absolute bottom-3 right-3 rounded-lg bg-slate-950/75 px-2.5 py-1.5 text-[11px] font-bold text-white backdrop-blur-sm transition hover:bg-amber-500 hover:text-slate-950"
+                                data-food-photo-lightbox-trigger
+                            >
+                                <i class="fa-regular fa-images mr-1"></i>View {{ count($foodPhotos) }} food {{ Str::plural('photo', count($foodPhotos)) }}
+                            </button>
+                        @endif
 
                         <div class="absolute top-3 left-3 flex flex-col items-start gap-1.5 {{ auth()->check() && auth()->id() === $business->user_id ? 'max-w-[calc(100%-9.5rem)]' : 'max-w-[calc(100%-4.5rem)]' }}">
                             <span class="max-w-full truncate bg-slate-900/80 backdrop-blur-md text-amber-400 text-[11px] font-semibold px-2.5 py-1 rounded-lg" title="{{ $business->category }}">{{ $business->category }}</span>
@@ -495,6 +512,37 @@ new class extends Component
                             @endunless
                         </div>
                     </div>
+
+                    <template x-teleport="body">
+                        <div
+                            x-show="lightboxOpen"
+                            x-cloak
+                            x-transition.opacity
+                            role="dialog"
+                            aria-modal="true"
+                            aria-label="{{ $business->name }} food photos"
+                            class="fixed inset-0 z-[70] flex items-center justify-center bg-slate-950/95 p-4 sm:p-8"
+                            data-food-photo-lightbox
+                            @click.self="lightboxOpen = false"
+                        >
+                            <button type="button" @click="lightboxOpen = false" class="absolute right-4 top-4 flex h-11 w-11 items-center justify-center rounded-full bg-white/10 text-white hover:bg-white/20" aria-label="Close food photo gallery">
+                                <i class="fa-solid fa-xmark text-xl"></i>
+                            </button>
+
+                            <button type="button" x-show="photos.length > 1" @click="currentPhoto = (currentPhoto - 1 + photos.length) % photos.length" class="absolute left-3 flex h-11 w-11 items-center justify-center rounded-full bg-white/10 text-white hover:bg-white/20 sm:left-8" aria-label="Previous food photo">
+                                <i class="fa-solid fa-chevron-left"></i>
+                            </button>
+
+                            <figure class="flex max-h-[90vh] max-w-5xl flex-col items-center">
+                                <img :src="photos[currentPhoto]" alt="{{ $business->name }} food photo" class="max-h-[78vh] max-w-full rounded-2xl object-contain shadow-2xl">
+                                <figcaption class="mt-4 rounded-full bg-white/10 px-4 py-2 text-sm font-semibold text-white" x-text="`${currentPhoto + 1} / ${photos.length}`"></figcaption>
+                            </figure>
+
+                            <button type="button" x-show="photos.length > 1" @click="currentPhoto = (currentPhoto + 1) % photos.length" class="absolute right-3 flex h-11 w-11 items-center justify-center rounded-full bg-white/10 text-white hover:bg-white/20 sm:right-8" aria-label="Next food photo">
+                                <i class="fa-solid fa-chevron-right"></i>
+                            </button>
+                        </div>
+                    </template>
 
                     <div class="p-4 grow flex flex-col justify-between">
                         <div>

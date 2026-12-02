@@ -63,6 +63,19 @@ new class extends Component
 
             <div class="grid grid-cols-1 md:grid-cols-2">
                 <div class="flex flex-col gap-4 p-6 sm:p-8">
+                    @if ($foodPhotos = $business->availableFoodPhotos())
+                        <div class="grid grid-cols-2 gap-2" data-food-photo-gallery>
+                            @foreach ($foodPhotos as $index => $photo)
+                                <img
+                                    src="{{ asset('storage/'.$photo) }}"
+                                    alt="{{ $business->name }} food photo {{ $index + 1 }}"
+                                    class="{{ $index === 0 && count($foodPhotos) % 2 ? 'col-span-2' : '' }} h-36 w-full rounded-xl object-cover"
+                                    loading="lazy"
+                                >
+                            @endforeach
+                        </div>
+                    @endif
+
                     <div>
                         <span class="mb-2 inline-flex rounded-lg bg-slate-900 px-2.5 py-1 text-[11px] font-semibold text-amber-400">{{ $business->category }}</span>
                         <h3 class="font-serif text-2xl font-bold text-slate-900">{{ $business->name }}</h3>

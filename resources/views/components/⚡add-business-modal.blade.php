@@ -34,6 +34,10 @@ new class extends Component
     public string $freeParking = '';
     public array $insuranceTypes = [];
     public $image;
+    /** @var list<\Illuminate\Http\UploadedFile> */
+    public array $foodPhotos = [];
+    /** @var list<string> */
+    public array $existingFoodPhotos = [];
     public string $description = '';
     public ?float $latitude = null;
     public ?float $longitude = null;
@@ -65,6 +69,8 @@ new class extends Component
             'insuranceTypes' => ['array'],
             'insuranceTypes.*' => ['string', Rule::in(array_keys(Business::INSURANCE_TYPES))],
             'image' => ['nullable', 'image', 'mimes:jpg,jpeg,png,webp', 'max:2048'],
+            'foodPhotos' => ['array', 'max:6'],
+            'foodPhotos.*' => ['image', 'mimes:jpg,jpeg,png,webp', 'max:4096'],
             'description' => ['required', 'string', 'max:2000'],
         ];
     }
@@ -93,6 +99,14 @@ new class extends Component
 
         $this->phone = $this->formattedPhone($this->phone);
         $data = $this->validate();
+        unset($data['foodPhotos']);
+
+        if ($this->canEditFoodPhotos()
+            && count($this->existingFoodPhotos) + count($this->foodPhotos) > 6) {
+            $this->addError('foodPhotos', 'A listing can contain no more than 6 food photos.');
+
+            return;
+        }
         $data['state'] = strtoupper($data['state']);
         $data['address_unit'] = filled($data['addressUnit'] ?? null) ? trim($data['addressUnit']) : null;
         unset($data['addressUnit']);
@@ -147,6 +161,13 @@ new class extends Component
             $this->image = null;
         }
 
+        if (! $this->canEditFoodPhotos()) {
+            $this->foodPhotos = [];
+            $this->existingFoodPhotos = $existingBusiness
+                ? ($existingBusiness->food_photos ?? [])
+                : [];
+        }
+
         if ($existingBusiness && ! $this->canEditRichDescription() && $existingBusiness->has_rich_description
             && $data['description'] === app(BusinessDescription::class)->plainText($existingBusiness)) {
             $data['description'] = $existingBusiness->description;
@@ -175,6 +196,22 @@ new class extends Component
 
             if (isset($previousImage) && $previousImage && ! str_starts_with($previousImage, 'http')) {
                 Storage::disk('public')->delete($previousImage);
+            }
+
+            if ($this->canEditFoodPhotos()) {
+                $storedPhotos = $business->food_photos ?? [];
+                $newPhotos = collect($this->foodPhotos)
+                    ->take(6 - count($this->existingFoodPhotos))
+                    ->map(fn ($photo) => $photo->store('businesses/food', 'public'))
+                    ->all();
+                $nextPhotos = [...$this->existingFoodPhotos, ...$newPhotos];
+                $removedPhotos = array_values(array_diff($storedPhotos, $nextPhotos));
+
+                $business->update(['food_photos' => $nextPhotos]);
+
+                if ($removedPhotos !== []) {
+                    Storage::disk('public')->delete($removedPhotos);
+                }
             }
         } else {
             $imagePath = null;
@@ -240,6 +277,8 @@ new class extends Component
         $this->freeParking = $business->free_parking === null ? '' : ($business->free_parking ? '1' : '0');
         $this->insuranceTypes = $business->insurance_types ?? [];
         $this->image = null;
+        $this->foodPhotos = [];
+        $this->existingFoodPhotos = $business->food_photos ?? [];
         $this->description = $business->has_rich_description && ! SubscriptionGating::canAccessDescription($business)
             ? app(BusinessDescription::class)->plainText($business)
             : $business->description;
@@ -288,7 +327,7 @@ new class extends Component
 
     private function resetForm(): void
     {
-        $this->reset(['name', 'city', 'state', 'address', 'addressUnit', 'zip', 'phone', 'website', 'facebookUrl', 'instagramUrl', 'xUrl', 'tiktokUrl', 'customSlug', 'tags', 'freeParking', 'insuranceTypes', 'image', 'description', 'latitude', 'longitude', 'editingBusinessId']);
+        $this->reset(['name', 'city', 'state', 'address', 'addressUnit', 'zip', 'phone', 'website', 'facebookUrl', 'instagramUrl', 'xUrl', 'tiktokUrl', 'customSlug', 'tags', 'freeParking', 'insuranceTypes', 'image', 'foodPhotos', 'existingFoodPhotos', 'description', 'latitude', 'longitude', 'editingBusinessId']);
         $this->category = 'Dining & Food';
         $this->resetValidation();
     }
@@ -440,6 +479,26 @@ new class extends Component
         return $business
             ? SubscriptionGating::canAccessLogo($business)
             : false;
+    }
+
+    public function canEditFoodPhotos(): bool
+    {
+        $user = Auth::user();
+        $business = $this->currentBusiness();
+
+        if (! $business || $this->category !== 'Dining & Food') {
+            return false;
+        }
+
+        return ($user?->is_admin || $user?->is_super_admin) || $business->canAccessFoodPhotos();
+    }
+
+    public function removeFoodPhoto(int $index): void
+    {
+        abort_unless($this->canEditFoodPhotos(), 403);
+
+        unset($this->existingFoodPhotos[$index]);
+        $this->existingFoodPhotos = array_values($this->existingFoodPhotos);
     }
 
     public function canEditRichDescription(): bool
@@ -810,6 +869,38 @@ new class extends Component
                 @endif
             </div>
 
+            <div x-data x-show="$wire.category === 'Dining & Food'" data-food-photos-field>
+                <label class="block text-xs font-semibold text-slate-700 mb-1">Food Photos</label>
+                @if ($this->canEditFoodPhotos())
+                    @if ($existingFoodPhotos)
+                        <div class="mb-3 grid grid-cols-3 gap-2">
+                            @foreach ($existingFoodPhotos as $index => $photo)
+                                <div class="relative aspect-square overflow-hidden rounded-xl bg-slate-100" wire:key="existing-food-photo-{{ $index }}">
+                                    <img src="{{ asset('storage/'.$photo) }}" alt="Food photo {{ $index + 1 }}" class="h-full w-full object-cover">
+                                    <button type="button" wire:click="removeFoodPhoto({{ $index }})" aria-label="Remove food photo {{ $index + 1 }}"
+                                            class="absolute right-1.5 top-1.5 flex h-7 w-7 items-center justify-center rounded-full bg-white/90 text-red-600 shadow">
+                                        <i class="fa-solid fa-xmark"></i>
+                                    </button>
+                                </div>
+                            @endforeach
+                        </div>
+                    @endif
+                    <input type="file" wire:model="foodPhotos" accept="image/jpeg,image/png,image/webp" multiple
+                           class="w-full rounded-xl border border-slate-200 px-3.5 py-2 text-sm file:mr-4 file:font-semibold file:bg-amber-50 file:text-amber-700">
+                    <p class="mt-1 text-xs text-slate-500">Upload up to 6 photos total. JPG, PNG or WebP, 4 MB each.</p>
+                    <div wire:loading wire:target="foodPhotos" class="mt-1 text-xs text-amber-600">Uploading photos...</div>
+                    @error('foodPhotos') <p class="mt-1 text-xs text-red-500">{{ $message }}</p> @enderror
+                    @error('foodPhotos.*') <p class="mt-1 text-xs text-red-500">{{ $message }}</p> @enderror
+                @else
+                    <div class="flex items-center justify-between gap-3 rounded-xl border border-dashed border-slate-300 bg-slate-50 px-3.5 py-2.5 text-xs text-slate-500">
+                        <span><i class="fa-solid fa-lock mr-1.5 text-slate-400"></i> Food photo galleries are a Standard feature for Dining &amp; Food listings.</span>
+                        @if ($this->canAccessPaidPlans() && $editingBusinessId)
+                            <button type="button" @click="$dispatch('open-subscription-modal', { tier: 'standard', businessId: {{ $editingBusinessId }} })" class="shrink-0 font-bold text-amber-600">Upgrade</button>
+                        @endif
+                    </div>
+                @endif
+            </div>
+
             <div x-data="{
                 format(prefix, suffix = '') {
                     const input = this.$refs.description;
@@ -849,10 +940,10 @@ new class extends Component
             <div class="pt-2">
                 <button type="submit" @disabled($this->atBusinessLimit())
                         class="w-full py-3 bg-amber-600 hover:bg-amber-500 text-white font-bold rounded-xl text-sm transition shadow-lg shadow-amber-900/20 disabled:cursor-not-allowed disabled:bg-slate-300 disabled:shadow-none"
-                        wire:loading.attr="disabled" wire:target="save, image"
+                        wire:loading.attr="disabled" wire:target="save, image, foodPhotos"
                 >
-                    <span wire:loading.remove wire:target="save, image">{{ $this->atBusinessLimit() ? ($isFreePlan ? 'Listing limit reached' : 'Upgrade to Pro to add another business') : ($editingBusinessId ? 'Save Changes' : 'Submit Listing') }}</span>
-                    <span wire:loading wire:target="save, image">{{ $editingBusinessId ? 'Saving...' : 'Submitting...' }}</span>
+                    <span wire:loading.remove wire:target="save, image, foodPhotos">{{ $this->atBusinessLimit() ? ($isFreePlan ? 'Listing limit reached' : 'Upgrade to Pro to add another business') : ($editingBusinessId ? 'Save Changes' : 'Submit Listing') }}</span>
+                    <span wire:loading wire:target="save, image, foodPhotos">{{ $editingBusinessId ? 'Saving...' : 'Submitting...' }}</span>
                 </button>
             </div>
         </form>

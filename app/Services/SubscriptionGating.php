@@ -37,7 +37,7 @@ class SubscriptionGating
             'annual_price' => 47.90,
             'stripe_monthly_price_id' => 'price_standard_monthly',
             'stripe_annual_price_id' => 'price_standard_annual',
-            'features' => ['1 Business Listing', 'Custom Link', 'Logo Upload', 'Business Description', 'Social Media Links'],
+            'features' => ['1 Business Listing', 'Custom Link', 'Logo Upload', 'Dining & Food Photo Gallery', 'Business Description', 'Social Media Links'],
             'priority' => 1,
         ],
         self::TIER_PRO => [
@@ -139,6 +139,11 @@ class SubscriptionGating
         return self::hasStandardFeatures($listing);
     }
 
+    public static function canAccessFoodPhotos(?Business $listing): bool
+    {
+        return $listing?->category === 'Dining & Food' && self::hasStandardFeatures($listing);
+    }
+
     public static function canAccessVCard(?Business $listing): bool
     {
         return self::getEffectiveTier($listing) === self::TIER_PRO;
@@ -190,6 +195,7 @@ class SubscriptionGating
             'custom_url', 'website', 'custom_link' => self::canAccessCustomUrl($listing),
             'social_links' => self::canAccessSocialLinks($listing),
             'description' => self::canAccessDescription($listing),
+            'food_photos' => self::canAccessFoodPhotos($listing),
             'vcard', 'v_card' => self::canAccessVCard($listing),
             'priority_search', 'priority' => self::canAccessPrioritySearch($listing),
             default => false,

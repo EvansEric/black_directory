@@ -9,6 +9,7 @@ use Illuminate\Database\Eloquent\Factories\HasFactory;
 use Illuminate\Database\Eloquent\Model;
 use Illuminate\Database\Eloquent\Relations\BelongsTo;
 use Illuminate\Database\Eloquent\Relations\HasMany;
+use Illuminate\Support\Facades\Storage;
 use Laravel\Cashier\Billable;
 
 class Business extends Model
@@ -36,6 +37,7 @@ class Business extends Model
         'tiktok_url',
         'custom_slug',
         'image',
+        'food_photos',
         'description',
         'has_rich_description',
         'rating',
@@ -70,10 +72,19 @@ class Business extends Model
                 $business->location = trim($business->city).', '.strtoupper(trim($business->state));
             }
         });
+
+        static::deleting(function (self $business): void {
+            $paths = collect($business->food_photos ?? [])
+                ->push($business->image)
+                ->filter(fn ($path) => filled($path) && ! str_starts_with((string) $path, 'http'));
+
+            Storage::disk('public')->delete($paths->all());
+        });
     }
 
     protected $casts = [
         'tags' => 'array',
+        'food_photos' => 'array',
         'featured' => 'boolean',
         'has_rich_description' => 'boolean',
         'is_verified' => 'boolean',
@@ -227,6 +238,34 @@ class Business extends Model
         }
 
         return SubscriptionGating::canAccessDescription($this);
+    }
+
+    public function canAccessFoodPhotos(): bool
+    {
+        if ($this->category !== 'Dining & Food') {
+            return false;
+        }
+
+        if ($this->user?->is_admin) {
+            return true;
+        }
+
+        return SubscriptionGating::canAccessFoodPhotos($this);
+    }
+
+    /**
+     * @return list<string>
+     */
+    public function availableFoodPhotos(): array
+    {
+        if (! $this->canAccessFoodPhotos()) {
+            return [];
+        }
+
+        return array_values(collect($this->food_photos ?? [])
+            ->filter(fn ($path) => is_string($path) && filled($path))
+            ->values()
+            ->all());
     }
 
     public function canAccessVCard(): bool

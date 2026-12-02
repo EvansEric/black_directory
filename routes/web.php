@@ -31,6 +31,9 @@ Route::get('/b/{slug}', BusinessLinkController::class)->where('slug', '[a-z0-9-]
 Route::get('/businesses/{business}', BusinessProfileController::class)->name('businesses.show');
 Route::get('/businesses/{business}/card', BusinessCardController::class)->name('businesses.card');
 Route::get('/businesses/{business}/vcard', BusinessVCardController::class)->name('businesses.vcard');
+Route::livewire('/businesses/{business}/custom-page/edit', 'pages::custom-page-editor')
+    ->middleware('auth')
+    ->name('businesses.custom-page.edit');
 Route::get('/businesses/{business}/reviews', [ReviewController::class, 'index'])->name('reviews.index');
 
 Route::middleware('admin')->prefix('admin')->name('admin.')->group(function () {

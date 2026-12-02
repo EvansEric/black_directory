@@ -95,15 +95,24 @@ class extends Component
                         </div>
                     </div>
 
-                    <button
-                        type="button"
-                        x-data
-                        @click="$dispatch('edit-business', { businessId: {{ $business->id }} })"
-                        class="inline-flex shrink-0 items-center justify-center gap-2 rounded-xl border border-slate-300 px-4 py-2.5 text-sm font-bold text-slate-700 transition hover:border-amber-400 hover:bg-amber-50 hover:text-amber-800"
-                    >
-                        <i class="fa-solid fa-pen"></i>
-                        Edit Business
-                    </button>
+                    <div class="flex shrink-0 flex-wrap gap-2">
+                        @if ($business->canAccessCustomPage())
+                            <a href="{{ route('businesses.custom-page.edit', $business) }}"
+                               class="inline-flex items-center justify-center gap-2 rounded-xl bg-amber-600 px-4 py-2.5 text-sm font-bold text-white transition hover:bg-amber-500">
+                                <i class="fa-solid fa-wand-magic-sparkles"></i>
+                                Edit Custom Page
+                            </a>
+                        @endif
+                        <button
+                            type="button"
+                            x-data
+                            @click="$dispatch('edit-business', { businessId: {{ $business->id }} })"
+                            class="inline-flex items-center justify-center gap-2 rounded-xl border border-slate-300 px-4 py-2.5 text-sm font-bold text-slate-700 transition hover:border-amber-400 hover:bg-amber-50 hover:text-amber-800"
+                        >
+                            <i class="fa-solid fa-pen"></i>
+                            Edit Business
+                        </button>
+                    </div>
                 </article>
             @empty
                 <div class="py-12 text-center">

@@ -36,6 +36,7 @@ class Business extends Model
         'x_url',
         'tiktok_url',
         'custom_slug',
+        'custom_page',
         'image',
         'food_photos',
         'description',
@@ -84,6 +85,7 @@ class Business extends Model
 
     protected $casts = [
         'tags' => 'array',
+        'custom_page' => 'array',
         'food_photos' => 'array',
         'featured' => 'boolean',
         'has_rich_description' => 'boolean',
@@ -201,6 +203,15 @@ class Business extends Model
         }
 
         return SubscriptionGating::canAccessCustomUrl($this);
+    }
+
+    public function canAccessCustomPage(): bool
+    {
+        if ($this->user?->is_admin) {
+            return true;
+        }
+
+        return SubscriptionGating::canAccessCustomPage($this);
     }
 
     public function canAccessSocialLinks(): bool

@@ -1,9 +1,11 @@
 <?php
 
 use App\Models\User;
+use App\Services\TwoFactorAuthentication;
 use Illuminate\Foundation\Testing\RefreshDatabase;
 use Laravel\Socialite\Facades\Socialite;
 use Laravel\Socialite\Two\User as SocialiteUser;
+use PragmaRX\Google2FA\Google2FA;
 
 uses(RefreshDatabase::class);
 
@@ -75,6 +77,20 @@ it('logs in an existing Google user without creating a duplicate', function () {
 
     $this->assertAuthenticatedAs($user);
     expect(User::count())->toBe(1);
+});
+
+it('requires two factor authentication for an existing Google user', function () {
+    $user = User::factory()->create(['google_id' => 'g-2fa', 'email' => 'two-factor@example.com']);
+    $google2fa = app(Google2FA::class);
+    $secret = $google2fa->generateSecretKey();
+    app(TwoFactorAuthentication::class)->enable($user, $secret, $google2fa->getCurrentOtp($secret));
+    mockGoogle(fakeGoogleUser('g-2fa', 'two-factor@example.com'));
+
+    $this->get(route('auth.google.callback'))
+        ->assertRedirect(route('two-factor.challenge'))
+        ->assertSessionHas('two_factor.pending_user_id', $user->id);
+
+    $this->assertGuest();
 });
 
 it('links Google to an existing account with a verified email', function () {

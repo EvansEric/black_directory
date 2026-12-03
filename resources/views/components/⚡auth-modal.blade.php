@@ -3,6 +3,7 @@
 use App\Models\User;
 use App\Services\PendingPlanSelection;
 use App\Services\SubscriptionGating;
+use App\Services\TwoFactorAuthentication;
 use Illuminate\Auth\Events\Registered;
 use Illuminate\Support\Facades\Auth;
 use Illuminate\Support\Facades\Hash;
@@ -52,7 +53,7 @@ new class extends Component
         $this->dispatch('password-reset-sent');
     }
 
-    public function login(): void
+    public function login(TwoFactorAuthentication $twoFactor): void
     {
         $credentials = $this->validate([
             'loginEmail' => ['required', 'email'],
@@ -62,21 +63,36 @@ new class extends Component
             'loginPassword' => 'password',
         ]);
 
-        if (! Auth::attempt([
+        $validCredentials = Auth::validate([
             'email' => $credentials['loginEmail'],
             'password' => $credentials['loginPassword'],
-        ], true)) {
+        ]);
+
+        if (! $validCredentials) {
             $this->addError('loginEmail', 'These credentials do not match our records.');
 
             return;
         }
 
+        $user = User::where('email', $credentials['loginEmail'])->firstOrFail();
+
+        if ($twoFactor->isEnabled($user)) {
+            Session::put('two_factor.pending_user_id', $user->id);
+            Session::put('two_factor.remember', true);
+            Session::put('two_factor.intended_url', $this->afterAuthenticationUrl($user));
+            $this->reset(['loginEmail', 'loginPassword']);
+            $this->redirect(route('two-factor.challenge'));
+
+            return;
+        }
+
+        Auth::login($user, true);
         Session::regenerate();
 
         $this->reset(['loginEmail', 'loginPassword']);
 
         // Force a fresh page load so every component re-evaluates auth state.
-        $this->redirect($this->afterAuthenticationUrl());
+        $this->redirect($this->afterAuthenticationUrl($user));
     }
 
     public function register(): void
@@ -114,11 +130,11 @@ new class extends Component
         app(PendingPlanSelection::class)->forget();
     }
 
-    private function afterAuthenticationUrl(): string
+    private function afterAuthenticationUrl(?User $user = null): string
     {
         $selection = app(PendingPlanSelection::class);
 
-        if ($selection->exists() && SubscriptionGating::ownerHasVerifiedBusiness(Auth::user())) {
+        if ($selection->exists() && SubscriptionGating::ownerHasVerifiedBusiness($user ?? Auth::user())) {
             return route('pricing');
         }
 

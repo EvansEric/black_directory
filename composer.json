@@ -17,6 +17,7 @@
         "laravel/tinker": "^3.0",
         "livewire/blaze": "^1.0",
         "livewire/livewire": "^4.1",
+        "pragmarx/google2fa": "^9.0",
         "socialiteproviders/manager": "*"
     },
     "require-dev": {

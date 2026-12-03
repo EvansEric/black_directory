@@ -27,6 +27,8 @@ Route::get('/sitemaps/pages.xml', [SitemapController::class, 'pages'])->name('si
 Route::get('/sitemaps/businesses/{page}.xml', [SitemapController::class, 'businesses'])
     ->where('page', '[1-9][0-9]*')->name('sitemap.businesses');
 Route::redirect('/login', '/')->name('login');
+Route::livewire('/two-factor-challenge', 'pages::two-factor-challenge')
+    ->name('two-factor.challenge');
 Route::get('/b/{slug}', BusinessLinkController::class)->where('slug', '[a-z0-9-]+')->name('business.link');
 Route::get('/businesses/{business}', BusinessProfileController::class)->name('businesses.show');
 Route::get('/businesses/{business}/card', BusinessCardController::class)->name('businesses.card');

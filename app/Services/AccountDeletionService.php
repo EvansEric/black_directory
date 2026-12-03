@@ -32,10 +32,11 @@ class AccountDeletionService
 
         DB::transaction(function () use ($user): void {
             foreach ($user->businesses as $business) {
-                foreach ($business->subscriptions as $subscription) {
-                    $subscription->items()->delete();
-                    $subscription->delete();
-                }
+                $subscriptionIds = DB::table('subscriptions')
+                    ->where('business_id', $business->id)
+                    ->pluck('id');
+                DB::table('subscription_items')->whereIn('subscription_id', $subscriptionIds)->delete();
+                DB::table('subscriptions')->whereIn('id', $subscriptionIds)->delete();
 
                 $business->delete();
             }

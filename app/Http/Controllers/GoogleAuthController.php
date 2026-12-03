@@ -5,6 +5,7 @@ namespace App\Http\Controllers;
 use App\Services\GoogleAuthenticator;
 use App\Services\PendingPlanSelection;
 use App\Services\SubscriptionGating;
+use App\Services\TwoFactorAuthentication;
 use Illuminate\Http\RedirectResponse;
 use Illuminate\Support\Facades\Auth;
 use Laravel\Socialite\Facades\Socialite;
@@ -21,7 +22,7 @@ class GoogleAuthController extends Controller
         return Socialite::driver('google')->redirect();
     }
 
-    public function callback(GoogleAuthenticator $authenticator): RedirectResponse
+    public function callback(GoogleAuthenticator $authenticator, TwoFactorAuthentication $twoFactor): RedirectResponse
     {
         if (! $this->isConfigured()) {
             return $this->notConfigured();
@@ -35,18 +36,27 @@ class GoogleAuthController extends Controller
             return redirect()->route('home')->with('status', 'Google sign-in failed. Please try again.');
         }
 
-        Auth::login($user, remember: true);
-        request()->session()->regenerate();
-
         $selection = app(PendingPlanSelection::class);
 
         if ($selection->exists() && SubscriptionGating::ownerHasVerifiedBusiness($user)) {
-            return redirect()->route('pricing');
+            $destination = route('pricing');
+        } else {
+            $selection->forget();
+            $destination = redirect()->intended(route('home'))->getTargetUrl();
         }
 
-        $selection->forget();
+        if ($twoFactor->isEnabled($user)) {
+            request()->session()->put('two_factor.pending_user_id', $user->id);
+            request()->session()->put('two_factor.remember', true);
+            request()->session()->put('two_factor.intended_url', $destination);
 
-        return redirect()->intended(route('home'));
+            return redirect()->route('two-factor.challenge');
+        }
+
+        Auth::login($user, remember: true);
+        request()->session()->regenerate();
+
+        return redirect()->to($destination);
     }
 
     private function notConfigured(): RedirectResponse

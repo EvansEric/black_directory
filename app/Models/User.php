@@ -27,6 +27,9 @@ use Illuminate\Support\Str;
  * @property string|null $pending_plan_tier
  * @property string|null $pending_billing_cycle
  * @property Carbon|null $pending_plan_ends_at
+ * @property string|null $two_factor_secret
+ * @property array<int, string>|null $two_factor_recovery_codes
+ * @property Carbon|null $two_factor_confirmed_at
  * @property Carbon|null $email_verified_at
  * @property string $password
  * @property string|null $remember_token
@@ -34,7 +37,7 @@ use Illuminate\Support\Str;
  * @property Carbon|null $updated_at
  */
 #[Fillable(['name', 'email', 'password', 'google_id', 'avatar', 'is_admin', 'is_active', 'is_super_admin'])]
-#[Hidden(['password', 'remember_token'])]
+#[Hidden(['password', 'remember_token', 'two_factor_secret', 'two_factor_recovery_codes'])]
 class User extends Authenticatable implements MustVerifyEmail
 {
     /** @use HasFactory<UserFactory> */
@@ -53,6 +56,9 @@ class User extends Authenticatable implements MustVerifyEmail
             'is_active' => 'boolean',
             'is_super_admin' => 'boolean',
             'pending_plan_ends_at' => 'datetime',
+            'two_factor_secret' => 'encrypted',
+            'two_factor_recovery_codes' => 'encrypted:array',
+            'two_factor_confirmed_at' => 'datetime',
             'password' => 'hashed',
         ];
     }

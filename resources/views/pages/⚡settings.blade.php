@@ -1,6 +1,7 @@
 <?php
 
 use App\Services\AccountDeletionService;
+use App\Services\TwoFactorAuthentication;
 use Illuminate\Support\Facades\Auth;
 use Illuminate\Support\Facades\Session;
 use Illuminate\Support\Facades\Storage;
@@ -17,6 +18,13 @@ class extends Component
     use WithFileUploads;
 
     public $avatarUpload;
+    public bool $twoFactorSetup = false;
+    public string $twoFactorQrCode = '';
+    public string $twoFactorSecret = '';
+    public string $twoFactorConfirmation = '';
+    public string $twoFactorActionCode = '';
+    /** @var list<string> */
+    public array $twoFactorRecoveryCodes = [];
 
     public function mount(): void
     {
@@ -58,6 +66,89 @@ class extends Component
         $user->forceFill(['avatar' => null])->save();
         $this->dispatch('avatar-updated');
         session()->flash('status', 'Your avatar has been removed.');
+    }
+
+    public function beginTwoFactor(TwoFactorAuthentication $twoFactor): void
+    {
+        $user = Auth::user();
+        abort_unless($user && ! $twoFactor->isEnabled($user), 403);
+
+        $enrollment = $twoFactor->createEnrollment($user);
+        session(['two_factor.enrollment_secret' => $enrollment['secret']]);
+        $this->twoFactorSetup = true;
+        $this->twoFactorQrCode = $enrollment['qr_code'];
+        $this->twoFactorSecret = $enrollment['secret'];
+    }
+
+    public function cancelTwoFactor(): void
+    {
+        session()->forget('two_factor.enrollment_secret');
+        $this->reset(['twoFactorSetup', 'twoFactorQrCode', 'twoFactorSecret', 'twoFactorConfirmation']);
+    }
+
+    public function confirmTwoFactor(TwoFactorAuthentication $twoFactor): void
+    {
+        $this->validate([
+            'twoFactorConfirmation' => ['required', 'digits:6'],
+        ]);
+
+        $user = Auth::user();
+        $secret = session('two_factor.enrollment_secret');
+        abort_unless($user && is_string($secret), 403);
+
+        $codes = $twoFactor->enable($user, $secret, $this->twoFactorConfirmation);
+
+        if ($codes === []) {
+            $this->addError('twoFactorConfirmation', 'The code is invalid. Check your authenticator app and try again.');
+
+            return;
+        }
+
+        session()->forget('two_factor.enrollment_secret');
+        session(['two_factor.verified_user_id' => $user->getKey()]);
+        $this->reset(['twoFactorSetup', 'twoFactorQrCode', 'twoFactorSecret', 'twoFactorConfirmation']);
+        $this->twoFactorRecoveryCodes = $codes;
+        session()->flash('status', 'Two-factor authentication is now enabled.');
+    }
+
+    public function disableTwoFactor(TwoFactorAuthentication $twoFactor): void
+    {
+        $this->validate([
+            'twoFactorActionCode' => ['required', 'string', 'min:6'],
+        ]);
+
+        $user = Auth::user();
+        abort_unless($user, 403);
+
+        if (! $twoFactor->disable($user, $this->twoFactorActionCode)) {
+            $this->addError('twoFactorActionCode', 'The authentication code is invalid.');
+
+            return;
+        }
+
+        $this->reset(['twoFactorActionCode', 'twoFactorRecoveryCodes']);
+        session()->flash('status', 'Two-factor authentication has been disabled.');
+    }
+
+    public function regenerateRecoveryCodes(TwoFactorAuthentication $twoFactor): void
+    {
+        $this->validate([
+            'twoFactorActionCode' => ['required', 'string', 'min:6'],
+        ]);
+
+        $user = Auth::user();
+        abort_unless($user, 403);
+        $codes = $twoFactor->regenerateRecoveryCodes($user, $this->twoFactorActionCode);
+
+        if ($codes === []) {
+            $this->addError('twoFactorActionCode', 'The authentication code is invalid.');
+
+            return;
+        }
+
+        $this->reset('twoFactorActionCode');
+        $this->twoFactorRecoveryCodes = $codes;
+        session()->flash('status', 'New recovery codes have been generated. Save them now.');
     }
 
     public function deleteAccount(AccountDeletionService $accounts): void
@@ -134,6 +225,105 @@ class extends Component
                     <p wire:loading wire:target="avatarUpload" class="mt-2 text-sm text-slate-500">Uploading...</p>
                 </div>
             </div>
+        </section>
+
+        <section class="mt-8 rounded-2xl border border-slate-200 bg-white p-6 shadow-sm" data-two-factor-settings>
+            <div class="flex items-start justify-between gap-4">
+                <div>
+                    <p class="text-xs font-bold uppercase tracking-wider text-amber-700">Security</p>
+                    <h2 class="mt-2 text-lg font-bold text-slate-900">Two-factor authentication</h2>
+                    <p class="mt-2 max-w-2xl text-sm text-slate-600">
+                        Require a code from an authenticator app when you sign in.
+                    </p>
+                </div>
+                @if (auth()->user()->two_factor_confirmed_at)
+                    <span class="inline-flex shrink-0 items-center rounded-full bg-emerald-100 px-3 py-1 text-xs font-bold text-emerald-800">
+                        <i class="fa-solid fa-check mr-1"></i> Enabled
+                    </span>
+                @else
+                    <span class="inline-flex shrink-0 items-center rounded-full bg-slate-100 px-3 py-1 text-xs font-bold text-slate-700">Disabled</span>
+                @endif
+            </div>
+
+            @if ($twoFactorRecoveryCodes !== [])
+                <div class="mt-6 rounded-xl border border-amber-200 bg-amber-50 p-5">
+                    <h3 class="font-bold text-amber-950">Save your recovery codes</h3>
+                    <p class="mt-1 text-sm text-amber-800">Each code can be used once. Store them somewhere secure before leaving this page.</p>
+                    <div class="mt-4 grid grid-cols-2 gap-2 sm:grid-cols-4">
+                        @foreach ($twoFactorRecoveryCodes as $recoveryCode)
+                            <code class="rounded-lg bg-white px-3 py-2 text-center text-sm font-bold text-slate-800">{{ $recoveryCode }}</code>
+                        @endforeach
+                    </div>
+                </div>
+            @endif
+
+            @if (auth()->user()->two_factor_confirmed_at)
+                <div class="mt-6 rounded-xl border border-slate-200 bg-slate-50 p-5">
+                    <label for="two-factor-action-code" class="block text-sm font-bold text-slate-800">Authenticator or recovery code</label>
+                    <input
+                        id="two-factor-action-code"
+                        wire:model="twoFactorActionCode"
+                        type="text"
+                        inputmode="numeric"
+                        autocomplete="one-time-code"
+                        maxlength="12"
+                        class="mt-2 w-full max-w-xs rounded-xl border border-slate-300 px-4 py-2.5 text-sm outline-none focus:border-amber-500 focus:ring-2 focus:ring-amber-500/20"
+                    >
+                    @error('twoFactorActionCode')
+                        <p class="mt-2 text-xs font-semibold text-red-600">{{ $message }}</p>
+                    @enderror
+                    <div class="mt-4 flex flex-wrap gap-3">
+                        <button type="button" wire:click="regenerateRecoveryCodes" class="rounded-xl border border-slate-300 px-4 py-2.5 text-sm font-bold text-slate-700 transition hover:bg-white">
+                            Regenerate recovery codes
+                        </button>
+                        <button
+                            type="button"
+                            wire:click="disableTwoFactor"
+                            data-toastr-confirm="Disable two-factor authentication for your account?"
+                            data-toastr-type="warning"
+                            data-toastr-confirm-label="Disable 2FA"
+                            class="rounded-xl border border-red-300 px-4 py-2.5 text-sm font-bold text-red-700 transition hover:bg-red-50"
+                        >
+                            Disable 2FA
+                        </button>
+                    </div>
+                </div>
+            @elseif ($twoFactorSetup)
+                <div class="mt-6 grid gap-6 md:grid-cols-[220px_1fr]">
+                    <div class="flex items-center justify-center rounded-xl border border-slate-200 bg-white p-4">
+                        {!! $twoFactorQrCode !!}
+                    </div>
+                    <div>
+                        <p class="text-sm text-slate-600">Scan this QR code with your authenticator app, or enter this setup key:</p>
+                        <code class="mt-3 block break-all rounded-lg bg-slate-100 p-3 text-sm font-bold text-slate-900">{{ $twoFactorSecret }}</code>
+                        <label for="two-factor-confirmation" class="mt-5 block text-sm font-bold text-slate-800">Six-digit verification code</label>
+                        <input
+                            id="two-factor-confirmation"
+                            wire:model="twoFactorConfirmation"
+                            type="text"
+                            inputmode="numeric"
+                            autocomplete="one-time-code"
+                            maxlength="6"
+                            class="mt-2 w-full max-w-xs rounded-xl border border-slate-300 px-4 py-2.5 text-sm outline-none focus:border-amber-500 focus:ring-2 focus:ring-amber-500/20"
+                        >
+                        @error('twoFactorConfirmation')
+                            <p class="mt-2 text-xs font-semibold text-red-600">{{ $message }}</p>
+                        @enderror
+                        <div class="mt-4 flex gap-3">
+                            <button type="button" wire:click="confirmTwoFactor" class="rounded-xl bg-amber-600 px-4 py-2.5 text-sm font-bold text-white transition hover:bg-amber-500">
+                                Verify and enable
+                            </button>
+                            <button type="button" wire:click="cancelTwoFactor" class="rounded-xl border border-slate-300 px-4 py-2.5 text-sm font-bold text-slate-700 transition hover:bg-slate-50">
+                                Cancel
+                            </button>
+                        </div>
+                    </div>
+                </div>
+            @else
+                <button type="button" wire:click="beginTwoFactor" class="mt-5 rounded-xl bg-slate-900 px-5 py-3 text-sm font-bold text-white transition hover:bg-slate-800">
+                    <i class="fa-solid fa-shield-halved mr-2"></i> Set up 2FA
+                </button>
+            @endif
         </section>
 
         <section class="mt-8 rounded-2xl border border-red-200 bg-white p-6 shadow-sm">

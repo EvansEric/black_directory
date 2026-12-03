@@ -18,9 +18,14 @@ class extends Component
     use WithFileUploads;
 
     public Business $business;
+
     public array $page = [];
+
     public $heroImage;
+
     public array $galleryUploads = [];
+
+    public array $menuUploads = [];
 
     public function mount(Business $business, CustomPageContent $content): void
     {
@@ -48,9 +53,14 @@ class extends Component
             'page.custom_html' => ['nullable', 'string', 'max:10000'],
             'page.hours.*' => ['nullable', 'string', 'max:80'],
             'page.gallery' => ['array', 'max:8'],
+            'page.menus' => ['array', 'max:3'],
+            'page.menus.*.name' => ['required', 'string', 'max:255'],
+            'page.menus.*.path' => ['required', 'string', 'regex:#^businesses/custom-pages/menus/[A-Za-z0-9._/-]+$#'],
             'heroImage' => ['nullable', 'image', 'mimes:jpg,jpeg,png,webp', 'max:4096'],
             'galleryUploads' => ['array', 'max:8'],
             'galleryUploads.*' => ['image', 'mimes:jpg,jpeg,png,webp', 'max:4096'],
+            'menuUploads' => ['array', 'max:3'],
+            'menuUploads.*' => ['file', 'mimes:jpg,jpeg,png,webp,pdf', 'max:8192'],
         ];
     }
 
@@ -72,6 +82,12 @@ class extends Component
         $this->page['gallery'] = array_values($this->page['gallery']);
     }
 
+    public function removeMenu(int $index): void
+    {
+        unset($this->page['menus'][$index]);
+        $this->page['menus'] = array_values($this->page['menus']);
+    }
+
     public function save(CustomPageSanitizer $sanitizer): void
     {
         $this->authorizeOwner();
@@ -83,8 +99,18 @@ class extends Component
             return;
         }
 
+        if (count($this->page['menus']) + count($this->menuUploads) > 3) {
+            $this->addError('menuUploads', 'Your page can contain no more than 3 menus.');
+
+            return;
+        }
+
         $oldGallery = $this->business->custom_page['gallery'] ?? [];
         $oldHero = $this->business->custom_page['hero_image'] ?? null;
+        $oldMenus = collect($this->business->custom_page['menus'] ?? [])
+            ->pluck('path')
+            ->filter()
+            ->all();
 
         if ($this->heroImage) {
             $this->page['hero_image'] = $this->heroImage->store('businesses/custom-pages/hero', 'public');
@@ -94,10 +120,19 @@ class extends Component
             $this->page['gallery'][] = $image->store('businesses/custom-pages/gallery', 'public');
         }
 
+        foreach (array_slice($this->menuUploads, 0, 3 - count($this->page['menus'])) as $menu) {
+            $this->page['menus'][] = [
+                'name' => $menu->getClientOriginalName(),
+                'path' => $menu->store('businesses/custom-pages/menus', 'public'),
+            ];
+        }
+
         $this->page['custom_html'] = $sanitizer->sanitize((string) $this->page['custom_html']);
         $this->business->update(['custom_page' => $this->page]);
 
         $obsolete = array_values(array_diff($oldGallery, $this->page['gallery']));
+        $currentMenus = collect($this->page['menus'])->pluck('path')->filter()->all();
+        $obsolete = [...$obsolete, ...array_values(array_diff($oldMenus, $currentMenus))];
         if ($oldHero && $oldHero !== $this->page['hero_image']) {
             $obsolete[] = $oldHero;
         }
@@ -105,6 +140,7 @@ class extends Component
 
         $this->heroImage = null;
         $this->galleryUploads = [];
+        $this->menuUploads = [];
         $this->dispatch('toastr', message: 'Your custom page has been published.');
     }
 
@@ -198,6 +234,27 @@ class extends Component
                             </label>
                         @endforeach
                     </div>
+                </section>
+
+                <section class="rounded-2xl bg-white p-6 shadow-sm">
+                    <h2 class="font-bold text-slate-900">Menus</h2>
+                    <p class="mt-1 text-xs text-slate-500">Upload up to 3 menus to display as images or PDF links.</p>
+                    <div class="mt-4 space-y-3">
+                        @foreach ($page['menus'] as $index => $menu)
+                            <div class="flex items-center gap-3 rounded-xl border border-slate-200 p-3" wire:key="page-menu-{{ $index }}">
+                                <i class="fa-{{ strtolower(pathinfo($menu['path'], PATHINFO_EXTENSION)) === 'pdf' ? 'regular' : 'solid' }} fa-file{{ strtolower(pathinfo($menu['path'], PATHINFO_EXTENSION)) === 'pdf' ? '-pdf text-red-600' : '-image text-amber-600' }}"></i>
+                                <span class="min-w-0 flex-1 truncate text-sm font-semibold text-slate-700">{{ $menu['name'] }}</span>
+                                <a href="{{ asset('storage/'.$menu['path']) }}" target="_blank" rel="noopener noreferrer" class="text-xs font-bold text-amber-700">View</a>
+                                <button type="button" wire:click="removeMenu({{ $index }})" class="text-red-600" aria-label="Remove {{ $menu['name'] }}">
+                                    <i class="fa-solid fa-trash"></i>
+                                </button>
+                            </div>
+                        @endforeach
+                    </div>
+                    <input type="file" wire:model="menuUploads" multiple accept="image/jpeg,image/png,image/webp,application/pdf" class="mt-4 w-full rounded-xl border border-slate-200 p-2 text-sm">
+                    <p class="mt-1 text-xs text-slate-500">Up to 3 total menus. JPG, PNG, WebP or PDF, 8 MB each.</p>
+                    @error('menuUploads') <p class="text-xs text-red-500">{{ $message }}</p> @enderror
+                    @error('menuUploads.*') <p class="text-xs text-red-500">{{ $message }}</p> @enderror
                 </section>
 
                 <section class="rounded-2xl bg-white p-6 shadow-sm">

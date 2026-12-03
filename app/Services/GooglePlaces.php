@@ -26,27 +26,42 @@ class GooglePlaces
             ],
         );
 
-        return collect($response->json('suggestions', []))
-            ->map(function (array $suggestion): ?array {
-                $prediction = $suggestion['placePrediction'] ?? [];
-                $place = str($prediction['place'] ?? '')->after('places/')->toString();
+        $suggestions = $response->json('suggestions', []);
 
-                if (blank($place)) {
-                    return null;
-                }
+        if (! is_array($suggestions)) {
+            return [];
+        }
 
-                $format = $prediction['structuredFormat'] ?? [];
+        $results = [];
 
-                return [
-                    'place_id' => $place,
-                    'description' => $prediction['text']['text'] ?? '',
-                    'main_text' => $format['mainText']['text'] ?? '',
-                    'secondary_text' => $format['secondaryText']['text'] ?? '',
-                ];
-            })
-            ->filter()
-            ->values()
-            ->all();
+        foreach ($suggestions as $suggestion) {
+            if (! is_array($suggestion) || ! is_array($suggestion['placePrediction'] ?? null)) {
+                continue;
+            }
+
+            $prediction = $suggestion['placePrediction'];
+            $place = str(is_string($prediction['place'] ?? null) ? $prediction['place'] : '')
+                ->after('places/')
+                ->toString();
+
+            if (blank($place)) {
+                continue;
+            }
+
+            $text = is_array($prediction['text'] ?? null) ? $prediction['text'] : [];
+            $format = is_array($prediction['structuredFormat'] ?? null) ? $prediction['structuredFormat'] : [];
+            $mainText = is_array($format['mainText'] ?? null) ? $format['mainText'] : [];
+            $secondaryText = is_array($format['secondaryText'] ?? null) ? $format['secondaryText'] : [];
+
+            $results[] = [
+                'place_id' => $place,
+                'description' => is_string($text['text'] ?? null) ? $text['text'] : '',
+                'main_text' => is_string($mainText['text'] ?? null) ? $mainText['text'] : '',
+                'secondary_text' => is_string($secondaryText['text'] ?? null) ? $secondaryText['text'] : '',
+            ];
+        }
+
+        return $results;
     }
 
     /**
@@ -61,20 +76,30 @@ class GooglePlaces
             'GET',
         );
 
-        $components = collect($response->json('addressComponents', []));
-        $component = fn (string $type): string => (string) ($components
-            ->first(fn (array $item): bool => in_array($type, $item['types'] ?? [], true))['longText'] ?? '');
-        $shortComponent = fn (string $type): string => (string) ($components
-            ->first(fn (array $item): bool => in_array($type, $item['types'] ?? [], true))['shortText'] ?? '');
+        $rawComponents = $response->json('addressComponents', []);
+        $components = is_array($rawComponents) ? array_values(array_filter($rawComponents, 'is_array')) : [];
 
-        $address = collect([$component('street_number'), $component('route')])
-            ->filter()
-            ->implode(' ');
+        $component = function (string $type, string $valueKey = 'longText') use ($components): string {
+            foreach ($components as $item) {
+                $types = $item['types'] ?? [];
+
+                if (is_array($types) && in_array($type, $types, true) && is_string($item[$valueKey] ?? null)) {
+                    return $item[$valueKey];
+                }
+            }
+
+            return '';
+        };
+
+        $address = implode(' ', array_filter([
+            $component('street_number'),
+            $component('route'),
+        ]));
 
         return [
             'address' => $address,
             'city' => $component('locality') ?: $component('sublocality') ?: $component('postal_town'),
-            'state' => $shortComponent('administrative_area_level_1'),
+            'state' => $component('administrative_area_level_1', 'shortText'),
             'zip' => $component('postal_code'),
             'latitude' => is_numeric($response->json('location.latitude')) ? (float) $response->json('location.latitude') : null,
             'longitude' => is_numeric($response->json('location.longitude')) ? (float) $response->json('location.longitude') : null,

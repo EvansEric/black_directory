@@ -37,10 +37,11 @@ class BusinessSeeder extends Seeder
             'Entertainment & Events',
             'Non-Profit & Community',
         ];
+        $states = ['AL', 'CA', 'FL', 'GA', 'IL', 'MI', 'NC', 'NY', 'OH', 'PA', 'TX', 'VA'];
 
         foreach (range(1, 10) as $index) {
             $city = fake()->city();
-            $state = fake()->stateAbbr();
+            $state = fake()->randomElement($states);
 
             Business::create([
                 'user_id' => $user->id,

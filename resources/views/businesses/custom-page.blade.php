@@ -71,6 +71,36 @@
                     </section>
                     @break
 
+                @case('menus')
+                    <?php if (! $page['menus']) {
+                        continue 2;
+                    } ?>
+                    <section class="mx-auto max-w-5xl px-6 py-20">
+                        <h2 class="text-center font-serif text-4xl font-bold">Menus</h2>
+                        <div class="mt-10 grid gap-6 md:grid-cols-3">
+                            @foreach ($page['menus'] as $index => $menu)
+                                <?php $menuExtension = strtolower(pathinfo($menu['path'], PATHINFO_EXTENSION)); ?>
+                                <article class="overflow-hidden rounded-2xl bg-white shadow-sm">
+                                    @if ($menuExtension === 'pdf')
+                                        <div class="flex min-h-56 flex-col items-center justify-center p-8 text-center text-slate-900">
+                                            <i class="fa-regular fa-file-pdf text-6xl text-red-600"></i>
+                                        </div>
+                                    @else
+                                        <a href="{{ asset('storage/'.$menu['path']) }}" target="_blank" rel="noopener noreferrer">
+                                            <img src="{{ asset('storage/'.$menu['path']) }}" alt="{{ $business->name }} menu {{ $index + 1 }}" class="h-full max-h-[36rem] w-full object-contain" loading="lazy">
+                                        </a>
+                                    @endif
+                                    <h3 class="px-5 py-4 text-center text-base font-bold text-slate-900">{{ $menu['name'] }}</h3>
+                                    <a href="{{ asset('storage/'.$menu['path']) }}" target="_blank" rel="noopener noreferrer" class="block border-t border-slate-100 px-5 py-4 text-center text-sm font-bold" style="color: {{ $page['primary_color'] }}">
+                                        View {{ $menuExtension === 'pdf' ? 'PDF' : 'menu' }}
+                                        <i class="fa-solid fa-arrow-up-right-from-square ml-1"></i>
+                                    </a>
+                                </article>
+                            @endforeach
+                        </div>
+                    </section>
+                    @break
+
                 @case('hours')
                     <?php if (! collect($page['hours'])->filter()->count()) {
                         continue 2;

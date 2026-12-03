@@ -77,6 +77,9 @@ class Business extends Model
         static::deleting(function (self $business): void {
             $paths = collect($business->food_photos ?? [])
                 ->push($business->image)
+                ->push(data_get($business->custom_page, 'hero_image'))
+                ->push(...(data_get($business->custom_page, 'gallery') ?? []))
+                ->push(...collect(data_get($business->custom_page, 'menus') ?? [])->pluck('path')->all())
                 ->filter(fn ($path) => filled($path) && ! str_starts_with((string) $path, 'http'));
 
             Storage::disk('public')->delete($paths->all());
@@ -411,11 +414,10 @@ class Business extends Model
     }
 
     /**
+     * Unverified listings are only visible to their owner and admins.
+     *
      * @param  Builder<Business>  $query
      * @return Builder<Business>
-     */
-    /**
-     * Unverified listings are only visible to their owner and admins.
      */
     public function scopeVisibleTo(Builder $query, ?User $user): Builder
     {

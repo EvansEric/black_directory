@@ -19,6 +19,7 @@ class CustomPageContent
             'hero_button' => 'Visit website',
             'about' => app(BusinessDescription::class)->plainText($business),
             'gallery' => $business->availableFoodPhotos(),
+            'menus' => [],
             'hours' => [
                 'Monday' => '',
                 'Tuesday' => '',
@@ -30,12 +31,13 @@ class CustomPageContent
             ],
             'custom_html' => '',
             'sections' => [
-                'hero', 'about', 'gallery', 'contact', 'hours', 'social', 'reviews', 'html',
+                'hero', 'about', 'gallery', 'menus', 'contact', 'hours', 'social', 'reviews', 'html',
             ],
             'enabled' => [
                 'hero' => true,
                 'about' => true,
                 'gallery' => true,
+                'menus' => true,
                 'contact' => true,
                 'hours' => true,
                 'social' => true,
@@ -51,10 +53,12 @@ class CustomPageContent
         $defaults = $this->defaults($business);
         $saved = is_array($business->custom_page) ? $business->custom_page : [];
         $content = array_replace_recursive($defaults, $saved);
-        $content['sections'] = array_values(array_unique(array_intersect(
+        $allowedSections = ['hero', 'about', 'gallery', 'menus', 'contact', 'hours', 'social', 'reviews', 'html'];
+        $savedSections = array_values(array_unique(array_intersect(
             $content['sections'] ?? [],
-            ['hero', 'about', 'gallery', 'contact', 'hours', 'social', 'reviews', 'html']
+            $allowedSections
         )));
+        $content['sections'] = [...$savedSections, ...array_diff($allowedSections, $savedSections)];
 
         if ($content['sections'] === []) {
             $content['sections'] = $defaults['sections'];

@@ -155,10 +155,13 @@ class BusinessSubscriptionManager
         $subscription = $session['subscription'];
         $business->forceFill(['stripe_id' => $session['customer']])->save();
 
-        $subscription['metadata'] = array_filter([
-            'tier' => $session['metadata']['tier'] ?? null,
-            'billing_cycle' => $session['metadata']['billing_cycle'] ?? null,
-        ]) + ($subscription['metadata'] ?? []);
+        $metadata = array_filter([
+            'tier' => $session['tier'],
+            'billing_cycle' => $session['cycle'],
+        ], fn (?string $value): bool => $value !== null && $value !== '');
+
+        $existingMetadata = $subscription['metadata'] ?? [];
+        $subscription['metadata'] = $metadata + (is_array($existingMetadata) ? $existingMetadata : []);
 
         $this->recordCashierSubscription($business, $subscription);
         $this->syncFromStripeSubscription($business, $subscription);

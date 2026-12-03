@@ -67,7 +67,7 @@ it('only lets the Pro business owner or an admin edit the custom page', function
     $this->actingAs($business->user)->get(route('businesses.custom-page.edit', $business))->assertForbidden();
 });
 
-it('publishes section order, colors, uploads, hours, and safe HTML', function () {
+it('publishes section order, colors, uploads, menus, hours, and safe HTML', function () {
     Storage::fake('public');
     $business = customPageBusiness();
 
@@ -82,6 +82,10 @@ it('publishes section order, colors, uploads, hours, and safe HTML', function ()
         ->set('page.enabled.html', true)
         ->set('heroImage', UploadedFile::fake()->image('hero.jpg'))
         ->set('galleryUploads', [UploadedFile::fake()->image('gallery.png')])
+        ->set('menuUploads', [
+            UploadedFile::fake()->image('brunch-menu.jpg'),
+            UploadedFile::fake()->create('dinner-menu.pdf', 100, 'application/pdf'),
+        ])
         ->call('save')
         ->assertHasNoErrors()
         ->assertDispatched('toastr');
@@ -91,12 +95,51 @@ it('publishes section order, colors, uploads, hours, and safe HTML', function ()
     expect($page['primary_color'])->toBe('#123456')
         ->and($page['sections'][1])->toBe('contact')
         ->and($page['hours']['Monday'])->toBe('9:00 AM - 6:00 PM')
+        ->and($page['menus'])->toHaveCount(2)
+        ->and($page['menus'][0]['name'])->toBe('brunch-menu.jpg')
         ->and($page['custom_html'])->toContain('<h2>Safe heading</h2>')
         ->and($page['custom_html'])->not->toContain('<script')
         ->and($page['custom_html'])->not->toContain('javascript:')
         ->and($page['custom_html'])->not->toContain('onclick');
     Storage::disk('public')->assertExists($page['hero_image']);
     Storage::disk('public')->assertExists($page['gallery']);
+    Storage::disk('public')->assertExists($page['menus'][0]['path']);
+    Storage::disk('public')->assertExists($page['menus'][1]['path']);
+});
+
+it('limits each custom page to three menus', function () {
+    Storage::fake('public');
+    $business = customPageBusiness();
+
+    Livewire::actingAs($business->user)
+        ->test('pages::custom-page-editor', ['business' => $business])
+        ->set('menuUploads', [
+            UploadedFile::fake()->image('one.jpg'),
+            UploadedFile::fake()->image('two.jpg'),
+            UploadedFile::fake()->image('three.jpg'),
+            UploadedFile::fake()->image('four.jpg'),
+        ])
+        ->call('save')
+        ->assertHasErrors(['menuUploads']);
+});
+
+it('renders uploaded menus on the public custom page', function () {
+    $business = customPageBusiness([
+        'custom_page' => [
+            'menus' => [
+                ['name' => 'Brunch Menu', 'path' => 'businesses/custom-pages/menus/brunch.jpg'],
+                ['name' => 'Dinner Menu.pdf', 'path' => 'businesses/custom-pages/menus/dinner.pdf'],
+            ],
+            'sections' => ['hero', 'about', 'gallery', 'contact', 'hours', 'social', 'reviews', 'html'],
+        ],
+    ]);
+
+    $this->get(route('business.link', $business->custom_slug))
+        ->assertOk()
+        ->assertSee('Menus')
+        ->assertSee('Brunch Menu')
+        ->assertSee('Dinner Menu.pdf')
+        ->assertSee('businesses/custom-pages/menus/brunch.jpg');
 });
 
 it('sanitizes custom HTML while retaining safe links', function () {

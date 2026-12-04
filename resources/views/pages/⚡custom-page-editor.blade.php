@@ -76,6 +76,25 @@ class extends Component
             [$this->page['sections'][$target], $this->page['sections'][$index]];
     }
 
+    public function updatedPage(mixed $value, ?string $key = null): void
+    {
+        if (! is_string($key) || ! str_starts_with($key, 'enabled.')) {
+            return;
+        }
+
+        $section = substr($key, strlen('enabled.'));
+
+        $this->authorizeOwner();
+        abort_unless(in_array($section, $this->page['sections'], true), 422);
+
+        $customPage = is_array($this->business->custom_page) ? $this->business->custom_page : [];
+        $customPage['enabled'] = is_array($customPage['enabled'] ?? null) ? $customPage['enabled'] : [];
+        $customPage['enabled'][$section] = (bool) $value;
+
+        $this->business->update(['custom_page' => $customPage]);
+        $this->dispatch('custom-page-sections-updated', slug: $this->business->custom_slug);
+    }
+
     public function removeGalleryImage(int $index): void
     {
         unset($this->page['gallery'][$index]);
@@ -194,6 +213,7 @@ class extends Component
                     </div>
                 </section>
 
+                @if ($page['enabled']['hero'] ?? true)
                 <section class="rounded-2xl bg-white p-6 shadow-sm">
                     <h2 class="font-bold text-slate-900">Hero</h2>
                     <div class="mt-4 space-y-4">
@@ -210,20 +230,29 @@ class extends Component
                         @endif
                     </div>
                 </section>
+                @endif
 
                 <section class="rounded-2xl bg-white p-6 shadow-sm">
                     <h2 class="font-bold text-slate-900">Page content</h2>
+                    @if ($page['enabled']['about'] ?? true)
                     <label class="mt-4 block text-xs font-semibold text-slate-600">
                         About
                         <textarea wire:model="page.about" rows="6" maxlength="5000" class="mt-1 w-full rounded-xl border border-slate-200 p-4"></textarea>
                     </label>
+                    @endif
+                    @if ($page['enabled']['html'] ?? false)
                     <label class="mt-5 block text-xs font-semibold text-slate-600">
                         Custom HTML
                         <textarea wire:model="page.custom_html" rows="7" maxlength="10000" class="mt-1 w-full rounded-xl border border-slate-200 p-4 font-mono text-sm" placeholder="<h2>Our story</h2><p>...</p>"></textarea>
                         <span class="mt-1 block text-xs font-normal text-slate-500">Scripts, forms, styles, and event handlers are removed. Links are allowed.</span>
                     </label>
+                    @endif
+                    @if (! ($page['enabled']['about'] ?? true) && ! ($page['enabled']['html'] ?? false))
+                        <p class="mt-3 text-sm text-slate-500">Enable About or Custom HTML in the Sections panel to edit its content.</p>
+                    @endif
                 </section>
 
+                @if ($page['enabled']['hours'] ?? true)
                 <section class="rounded-2xl bg-white p-6 shadow-sm">
                     <h2 class="font-bold text-slate-900">Business hours</h2>
                     <div class="mt-4 grid gap-3 sm:grid-cols-2">
@@ -235,7 +264,9 @@ class extends Component
                         @endforeach
                     </div>
                 </section>
+                @endif
 
+                @if ($page['enabled']['menus'] ?? true)
                 <section class="rounded-2xl bg-white p-6 shadow-sm">
                     <h2 class="font-bold text-slate-900">Menus</h2>
                     <p class="mt-1 text-xs text-slate-500">Upload up to 3 menus to display as images or PDF links.</p>
@@ -256,7 +287,9 @@ class extends Component
                     @error('menuUploads') <p class="text-xs text-red-500">{{ $message }}</p> @enderror
                     @error('menuUploads.*') <p class="text-xs text-red-500">{{ $message }}</p> @enderror
                 </section>
+                @endif
 
+                @if ($page['enabled']['gallery'] ?? true)
                 <section class="rounded-2xl bg-white p-6 shadow-sm">
                     <h2 class="font-bold text-slate-900">Gallery</h2>
                     <div class="mt-4 grid grid-cols-2 gap-3 sm:grid-cols-4">
@@ -273,6 +306,45 @@ class extends Component
                     <p class="mt-1 text-xs text-slate-500">Up to 8 images. JPG, PNG or WebP, 4 MB each.</p>
                     @error('galleryUploads') <p class="text-xs text-red-500">{{ $message }}</p> @enderror
                 </section>
+                @endif
+
+                @if ($page['enabled']['contact'] ?? true)
+                    <section class="rounded-2xl bg-white p-6 shadow-sm" data-builder-section="contact">
+                        <h2 class="font-bold text-slate-900">Contact section</h2>
+                        <p class="mt-1 text-xs text-slate-500">Uses the phone, website, and address from the business profile.</p>
+                        <div class="mt-4 grid gap-2 rounded-xl bg-slate-50 p-4 text-sm text-slate-600">
+                            <span>{{ $business->phone ?: 'No phone number added' }}</span>
+                            <span>{{ $business->website ?: 'No website added' }}</span>
+                            <span>{{ collect([$business->streetAddress(), $business->location, $business->zip])->filter()->implode(', ') }}</span>
+                        </div>
+                    </section>
+                @endif
+
+                @if ($page['enabled']['social'] ?? true)
+                    <section class="rounded-2xl bg-white p-6 shadow-sm" data-builder-section="social">
+                        <h2 class="font-bold text-slate-900">Social section</h2>
+                        <p class="mt-1 text-xs text-slate-500">Uses the social links saved in the business profile.</p>
+                        <div class="mt-4 flex flex-wrap gap-2">
+                            @forelse ($business->availableSocialLinks() as $label => $link)
+                                <span class="rounded-full bg-slate-100 px-3 py-1.5 text-xs font-semibold text-slate-700">{{ $label }}</span>
+                            @empty
+                                <p class="rounded-xl bg-amber-50 px-4 py-3 text-sm text-amber-800">No social links are added yet. The live page will show a placeholder until links are saved.</p>
+                            @endforelse
+                        </div>
+                    </section>
+                @endif
+
+                @if ($page['enabled']['reviews'] ?? true)
+                    <section class="rounded-2xl bg-white p-6 shadow-sm" data-builder-section="reviews">
+                        <h2 class="font-bold text-slate-900">Reviews section</h2>
+                        <p class="mt-1 text-xs text-slate-500">Displays the business rating and links to customer reviews automatically.</p>
+                        @if ($business->reviews_count)
+                            <p class="mt-4 font-bold text-slate-800">{{ number_format($business->reviews_avg_rating, 1) }} out of 5</p>
+                        @else
+                            <p class="mt-4 rounded-xl bg-amber-50 px-4 py-3 text-sm text-amber-800">No reviews yet. The live page will show a placeholder until a review is published.</p>
+                        @endif
+                    </section>
+                @endif
             </div>
 
             <aside class="h-fit space-y-5 lg:sticky lg:top-6">
@@ -282,7 +354,7 @@ class extends Component
                     <div class="mt-4 space-y-2">
                         @foreach ($page['sections'] as $index => $section)
                             <div class="flex items-center gap-3 rounded-xl border border-slate-200 p-3" wire:key="section-{{ $section }}">
-                                <input type="checkbox" wire:model="page.enabled.{{ $section }}" class="rounded border-slate-300 text-amber-600">
+                                <input type="checkbox" wire:model.live="page.enabled.{{ $section }}" class="rounded border-slate-300 text-amber-600">
                                 <span class="flex-1 text-sm font-semibold capitalize text-slate-700">{{ $section === 'html' ? 'Custom HTML' : $section }}</span>
                                 <button type="button" wire:click="moveSection({{ $index }}, -1)" @disabled($index === 0) class="text-slate-400 hover:text-slate-800 disabled:opacity-20" aria-label="Move {{ $section }} up">
                                     <i class="fa-solid fa-chevron-up"></i>

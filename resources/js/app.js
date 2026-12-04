@@ -126,8 +126,23 @@ class ToastrManager {
 
 const toastr = new ToastrManager();
 const confirmedTriggers = new WeakSet();
+const customPageChannel = typeof BroadcastChannel === 'undefined'
+    ? null
+    : new BroadcastChannel('noir-custom-page-updates');
 
 window.toastr = toastr;
+
+document.addEventListener('custom-page-sections-updated', (event) => {
+    customPageChannel?.postMessage({ slug: event.detail?.slug });
+});
+
+customPageChannel?.addEventListener('message', (event) => {
+    const customPage = document.querySelector('[data-custom-business-page]');
+
+    if (customPage && event.data?.slug === customPage.dataset.customPageSlug) {
+        window.location.reload();
+    }
+});
 
 document.addEventListener('click', async (event) => {
     const trigger = event.target instanceof Element

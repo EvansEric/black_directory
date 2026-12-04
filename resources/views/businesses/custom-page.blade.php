@@ -1,5 +1,5 @@
 @component('layouts.app', ['title' => $page['hero_title'].' | '.$business->name])
-    <main class="min-h-screen" style="background-color: {{ $page['background_color'] }}; color: {{ $page['text_color'] }};" data-custom-business-page>
+    <main class="min-h-screen" style="background-color: {{ $page['background_color'] }}; color: {{ $page['text_color'] }};" data-custom-business-page data-custom-page-slug="{{ $business->custom_slug }}">
         @foreach ($page['sections'] as $section)
             @continue(! ($page['enabled'][$section] ?? true))
 
@@ -121,30 +121,32 @@
                     @break
 
                 @case('social')
-                    <?php if (! $business->availableSocialLinks()) {
-                        continue 2;
-                    } ?>
                     <section class="bg-white px-6 py-16 text-center">
                         <h2 class="font-serif text-3xl font-bold text-slate-900">Follow {{ $business->name }}</h2>
                         <div class="mt-6 flex flex-wrap justify-center gap-3">
-                            @foreach ($business->availableSocialLinks() as $label => $link)
+                            @forelse ($business->availableSocialLinks() as $label => $link)
                                 <a href="{{ $link['url'] }}" target="_blank" rel="noopener noreferrer" class="flex h-12 w-12 items-center justify-center rounded-full bg-slate-100" style="color: {{ $page['primary_color'] }}" aria-label="{{ $label }}">
                                     <i class="{{ $link['icon'] }} text-xl"></i>
                                 </a>
-                            @endforeach
+                            @empty
+                                <p class="w-full text-sm text-slate-500">Social links coming soon.</p>
+                            @endforelse
                         </div>
                     </section>
                     @break
 
                 @case('reviews')
-                    <?php if ($business->reviews_count === 0) {
-                        continue 2;
-                    } ?>
                     <section class="mx-auto max-w-4xl px-6 py-20 text-center">
                         <i class="fa-solid fa-star text-3xl text-amber-500"></i>
-                        <p class="mt-3 text-2xl font-bold">{{ number_format($business->reviews_avg_rating, 1) }} out of 5</p>
-                        <p class="mt-1 opacity-60">{{ $business->reviews_count }} verified reviews</p>
-                        <a href="{{ route('reviews.index', $business) }}" class="mt-5 inline-block font-bold underline" style="color: {{ $page['primary_color'] }}">Read customer reviews</a>
+                        @if ($business->reviews_count > 0)
+                            <p class="mt-3 text-2xl font-bold">{{ number_format($business->reviews_avg_rating, 1) }} out of 5</p>
+                            <p class="mt-1 opacity-60">{{ $business->reviews_count }} verified reviews</p>
+                            <a href="{{ route('reviews.index', $business) }}" class="mt-5 inline-block font-bold underline" style="color: {{ $page['primary_color'] }}">Read customer reviews</a>
+                        @else
+                            <p class="mt-3 text-2xl font-bold">Reviews coming soon</p>
+                            <p class="mt-1 opacity-60">Be the first to share your experience.</p>
+                            <a href="{{ route('reviews.index', $business) }}" class="mt-5 inline-block font-bold underline" style="color: {{ $page['primary_color'] }}">View reviews</a>
+                        @endif
                     </section>
                     @break
 

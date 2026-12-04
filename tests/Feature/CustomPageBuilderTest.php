@@ -123,6 +123,37 @@ it('limits each custom page to three menus', function () {
         ->assertHasErrors(['menuUploads']);
 });
 
+it('updates section visibility in real time', function () {
+    $business = customPageBusiness([
+        'custom_page' => [
+            'custom_html' => '<h2>Real-time HTML</h2>',
+            'enabled' => ['html' => true],
+        ],
+    ]);
+
+    Livewire::actingAs($business->user)
+        ->test('pages::custom-page-editor', ['business' => $business])
+        ->assertSeeHtml('wire:model="page.custom_html"')
+        ->set('page.enabled.html', false)
+        ->assertDispatched('custom-page-sections-updated', slug: 'custom-shop')
+        ->assertDontSeeHtml('wire:model="page.custom_html"');
+
+    expect($business->fresh()->custom_page['enabled']['html'])->toBeFalse();
+
+    $this->get(route('business.link', $business->custom_slug))
+        ->assertOk()
+        ->assertDontSee('Real-time HTML');
+
+    Livewire::actingAs($business->user)
+        ->test('pages::custom-page-editor', ['business' => $business])
+        ->set('page.enabled.html', true)
+        ->assertDispatched('custom-page-sections-updated', slug: 'custom-shop');
+
+    $this->get(route('business.link', $business->custom_slug))
+        ->assertOk()
+        ->assertSee('Real-time HTML');
+});
+
 it('renders uploaded menus on the public custom page', function () {
     $business = customPageBusiness([
         'custom_page' => [
@@ -140,6 +171,22 @@ it('renders uploaded menus on the public custom page', function () {
         ->assertSee('Brunch Menu')
         ->assertSee('Dinner Menu.pdf')
         ->assertSee('businesses/custom-pages/menus/brunch.jpg');
+});
+
+it('shows enabled contact, social, and review sections in the builder and public page', function () {
+    $business = customPageBusiness();
+
+    Livewire::actingAs($business->user)
+        ->test('pages::custom-page-editor', ['business' => $business])
+        ->assertSeeHtml('data-builder-section="contact"')
+        ->assertSeeHtml('data-builder-section="social"')
+        ->assertSeeHtml('data-builder-section="reviews"');
+
+    $this->get(route('business.link', $business->custom_slug))
+        ->assertOk()
+        ->assertSee('Contact us')
+        ->assertSee('Social links coming soon.')
+        ->assertSee('Reviews coming soon');
 });
 
 it('sanitizes custom HTML while retaining safe links', function () {

@@ -55,6 +55,32 @@ class Business extends Model
         'subscription_ends_at',
     ];
 
+    /** @var list<string> */
+    public const CATEGORIES = [
+        'Dining & Food',
+        'Beauty & Barber',
+        'Professional Services',
+        'Retail & Fashion',
+        'Health & Wellness',
+        'Arts & Creative',
+        'Automotive & Transport',
+        'Home & Trades',
+        'Real Estate & Property',
+        'Pet Care & Services',
+        'Cleaning & Maintenance',
+        'IT & Tech Solutions',
+        'Legal & Financial',
+        'Insurance',
+        'Security & Protection Services',
+        'Marketing & Media',
+        'Education & Instruction',
+        'Agriculture',
+        'Travel & Lodging',
+        'Sports & Recreation',
+        'Entertainment & Events',
+        'Non-Profit & Community',
+    ];
+
     /** @var array<string, string> */
     public const INSURANCE_TYPES = [
         'auto' => 'Auto',

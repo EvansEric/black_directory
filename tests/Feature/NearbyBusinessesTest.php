@@ -200,6 +200,25 @@ it('stores coordinates when a listing is saved', function () {
     expect($business->latitude)->toBe(33.749)->and($business->longitude)->toBe(-84.388);
 });
 
+it('supports filtering and creating agriculture businesses', function () {
+    Business::create([
+        'user_id' => User::factory()->create()->id,
+        'name' => 'Green Roots Farm',
+        'category' => 'Agriculture',
+        'location' => 'Macon, GA',
+        'description' => 'Local produce and farm goods.',
+        'is_verified' => true,
+    ]);
+
+    Livewire::test('business-list')
+        ->call('selectCategory', 'Agriculture')
+        ->assertSee('Green Roots Farm')
+        ->assertDontSee('Atlanta Shop');
+
+    Livewire::actingAs(User::factory()->create())->test('add-business-modal')
+        ->assertSeeHtml('value="Agriculture"');
+});
+
 it('matches a zip code search to listings in that zip\'s city', function () {
     $this->mock(Geocoder::class)->shouldReceive('cityForZip')->with('30030')->andReturn('Decatur');
     Business::where('name', 'Decatur Shop')->update(['location' => 'Decatur, GA']);

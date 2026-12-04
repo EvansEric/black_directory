@@ -5,6 +5,7 @@ use App\Services\BusinessDescription;
 use App\Services\Geocoder;
 use App\Services\QrCodeGenerator;
 use App\Services\SubscriptionGating;
+use Illuminate\Http\UploadedFile;
 use Illuminate\Support\Facades\Auth;
 use Illuminate\Support\Facades\Storage;
 use Illuminate\Validation\Rule;
@@ -17,37 +18,60 @@ new class extends Component
     use WithFileUploads;
 
     public string $name = '';
+
     public string $category = 'Dining & Food';
+
     public string $city = '';
+
     public string $state = '';
+
     public string $address = '';
+
     public string $addressUnit = '';
+
     public string $zip = '';
+
     public string $phone = '';
+
     public string $website = '';
+
     public string $facebookUrl = '';
+
     public string $instagramUrl = '';
+
     public string $xUrl = '';
+
     public string $tiktokUrl = '';
+
     public string $customSlug = '';
+
     public string $tags = '';
+
     public string $freeParking = '';
+
     public array $insuranceTypes = [];
+
     public $image;
-    /** @var list<\Illuminate\Http\UploadedFile> */
+
+    /** @var list<UploadedFile> */
     public array $foodPhotos = [];
+
     /** @var list<string> */
     public array $existingFoodPhotos = [];
+
     public string $description = '';
+
     public ?float $latitude = null;
+
     public ?float $longitude = null;
+
     public ?int $editingBusinessId = null;
 
     protected function rules(): array
     {
         return [
             'name' => ['required', 'string', 'max:255'],
-            'category' => ['required', 'string'],
+            'category' => ['required', 'string', Rule::in(Business::CATEGORIES)],
             'city' => ['required', 'string', 'max:100'],
             'state' => ['required', 'string', 'size:2', 'alpha'],
             'address' => ['required', 'string', 'max:255'],
@@ -385,7 +409,7 @@ new class extends Component
     public function canEditWebsite(): bool
     {
         $user = Auth::user();
-        
+
         if ($user?->is_admin) {
             return true;
         }
@@ -440,7 +464,7 @@ new class extends Component
     public function atBusinessLimit(): bool
     {
         $user = Auth::user();
-        
+
         // Admins have no limit
         if ($user?->is_admin) {
             return false;
@@ -469,7 +493,7 @@ new class extends Component
     public function canEditLogo(): bool
     {
         $user = Auth::user();
-        
+
         if ($user?->is_admin) {
             return true;
         }
@@ -504,7 +528,7 @@ new class extends Component
     public function canEditRichDescription(): bool
     {
         $user = Auth::user();
-        
+
         if ($user?->is_admin || $user?->is_super_admin) {
             return true;
         }
@@ -606,27 +630,9 @@ new class extends Component
                 <div>
                     <label class="block text-xs font-semibold text-slate-700 mb-1">Category *</label>
                     <select wire:model="category" class="w-full px-3.5 py-2.5 rounded-xl border border-slate-200 text-sm focus:ring-2 focus:ring-amber-500 focus:outline-none">
-                        <option value="Dining & Food">Dining & Food</option>
-                        <option value="Beauty & Barber">Beauty & Barber</option>
-                        <option value="Professional Services">Professional Services</option>
-                        <option value="Retail & Fashion">Retail & Fashion</option>
-                        <option value="Health & Wellness">Health & Wellness</option>
-                        <option value="Arts & Creative">Arts & Creative</option>
-                        <option value="Automotive & Transport">Automotive & Transport</option>
-                        <option value="Home & Trades">Home & Trades</option>
-                        <option value="Real Estate & Property">Real Estate & Property</option>
-                        <option value="Pet Care & Services">Pet Care & Services</option>
-                        <option value="Cleaning & Maintenance">Cleaning & Maintenance</option>
-                        <option value="IT & Tech Solutions">IT & Tech Solutions</option>
-                        <option value="Legal & Financial">Legal & Financial</option>
-                        <option value="Insurance">Insurance</option>
-                        <option value="Security & Protection Services">Security & Protection Services</option>
-                        <option value="Marketing & Media">Marketing & Media</option>
-                        <option value="Education & Instruction">Education & Instruction</option>
-                        <option value="Travel & Lodging">Travel & Lodging</option>
-                        <option value="Sports & Recreation">Sports & Recreation</option>
-                        <option value="Entertainment & Events">Entertainment & Events</option>
-                        <option value="Non-Profit & Community">Non-Profit & Community</option>
+                        @foreach (\App\Models\Business::CATEGORIES as $businessCategory)
+                            <option value="{{ $businessCategory }}">{{ $businessCategory }}</option>
+                        @endforeach
                     </select>
                 </div>
                 <div class="grid grid-cols-3 gap-3">

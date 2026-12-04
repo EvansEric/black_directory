@@ -4,8 +4,8 @@ use App\Models\Business;
 use App\Models\User;
 use App\Services\Geocoder;
 use Illuminate\Support\Facades\Auth;
-use Livewire\Attributes\On;
 use Livewire\Attributes\Computed;
+use Livewire\Attributes\On;
 use Livewire\Attributes\Url;
 use Livewire\Component;
 use Livewire\WithPagination;
@@ -16,12 +16,16 @@ new class extends Component
 
     #[Url]
     public string $search = '';
+
     #[Url]
     public string $location = '';
+
     #[Url]
     public string $category = 'All';
+
     #[Url]
     public string $sortVal = 'featured';
+
     #[Url]
     public string $parking = 'any';
 
@@ -30,40 +34,18 @@ new class extends Component
 
     // The visitor's position, supplied by the browser; never stored.
     public ?float $userLat = null;
+
     public ?float $userLng = null;
 
     public const DISTANCES = [5, 10, 25, 50, 100];
 
     #[Url(as: 'insurance')]
     public string $insuranceType = 'any';
+
     #[Url(as: 'saved')]
     public bool $savedOnly = false;
 
-    public array $categories = [
-        'All',
-        'Dining & Food',
-        'Beauty & Barber',
-        'Professional Services',
-        'Retail & Fashion',
-        'Health & Wellness',
-        'Arts & Creative',
-        'Automotive & Transport',
-        'Home & Trades',
-        'Real Estate & Property',
-        'Pet Care & Services',
-        'Cleaning & Maintenance',
-        'IT & Tech Solutions',
-        'Legal & Financial',
-        'Insurance',
-        'Security & Protection Services',
-        'Marketing & Media',
-        'Education & Instruction',
-        'Travel & Lodging',
-        'Sports & Recreation',
-        'Entertainment & Events',
-        'Non-Profit & Community',
-
-    ];
+    public array $categories = ['All', ...Business::CATEGORIES];
 
     #[Computed]
     public function businesses()
@@ -89,7 +71,7 @@ new class extends Component
         }
 
         if (trim($this->search) !== '') {
-            $term = '%' . trim($this->search) . '%';
+            $term = '%'.trim($this->search).'%';
             $query->where(function ($q) use ($term) {
                 $q->where('name', 'like', $term)
                     ->orWhere('description', 'like', $term)
@@ -101,7 +83,7 @@ new class extends Component
 
         if (trim($this->location) !== '' && ! $this->zipIsCenter()) {
             $raw = trim($this->location);
-            $term = '%' . $raw . '%';
+            $term = '%'.$raw.'%';
             $city = app(Geocoder::class)->cityForZip($raw);
 
             $query->where(function ($q) use ($term, $raw, $city) {
@@ -111,7 +93,7 @@ new class extends Component
                     ->orWhere('zip', $raw);
 
                 if ($city) {
-                    $q->orWhere('location', 'like', '%' . $city . '%');
+                    $q->orWhere('location', 'like', '%'.$city.'%');
                 }
             });
         }

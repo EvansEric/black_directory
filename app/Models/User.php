@@ -23,6 +23,7 @@ use Illuminate\Support\Str;
  * @property bool $is_admin
  * @property bool $is_super_admin
  * @property bool $is_active
+ * @property string|null $complimentary_plan_tier
  * @property string|null $pending_stripe_session_id
  * @property string|null $pending_plan_tier
  * @property string|null $pending_billing_cycle

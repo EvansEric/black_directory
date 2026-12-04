@@ -101,14 +101,28 @@ class Business extends Model
         });
 
         static::deleting(function (self $business): void {
-            $paths = collect($business->food_photos ?? [])
-                ->push($business->image)
-                ->push(data_get($business->custom_page, 'hero_image'))
-                ->push(...(data_get($business->custom_page, 'gallery') ?? []))
-                ->push(...collect(data_get($business->custom_page, 'menus') ?? [])->pluck('path')->all())
-                ->filter(fn ($path) => filled($path) && ! str_starts_with((string) $path, 'http'));
+            $customPage = is_array($business->custom_page) ? $business->custom_page : [];
+            $paths = [
+                ...(is_array($business->food_photos) ? $business->food_photos : []),
+                $business->image,
+                $customPage['hero_image'] ?? null,
+                ...(is_array($customPage['gallery'] ?? null) ? $customPage['gallery'] : []),
+            ];
 
-            Storage::disk('public')->delete($paths->all());
+            if (is_array($customPage['menus'] ?? null)) {
+                foreach ($customPage['menus'] as $menu) {
+                    if (is_array($menu)) {
+                        $paths[] = $menu['path'] ?? null;
+                    }
+                }
+            }
+
+            $paths = array_values(array_filter(
+                $paths,
+                fn (mixed $path): bool => is_string($path) && filled($path) && ! str_starts_with($path, 'http'),
+            ));
+
+            Storage::disk('public')->delete($paths);
         });
     }
 
@@ -397,8 +411,18 @@ class Business extends Model
         return $query->orderByRaw("
             CASE
                 WHEN is_verified = 1
-                    AND LOWER(COALESCE(subscription_tier, 'free')) IN ('pro', 'featured')
-                    AND (LOWER(COALESCE(subscription_status, 'active')) IN ('active', 'trialing') OR subscription_ends_at > ?)
+                    AND (
+                        (
+                            LOWER(COALESCE(subscription_tier, 'free')) IN ('pro', 'featured')
+                            AND (LOWER(COALESCE(subscription_status, 'active')) IN ('active', 'trialing') OR subscription_ends_at > ?)
+                        )
+                        OR EXISTS (
+                            SELECT 1
+                            FROM users
+                            WHERE users.id = businesses.user_id
+                                AND LOWER(COALESCE(users.complimentary_plan_tier, 'free')) = 'pro'
+                        )
+                    )
                 THEN 0
                 ELSE 1
             END
@@ -430,8 +454,18 @@ class Business extends Model
         $query->orderByRaw("
             CASE
                 WHEN is_verified = 1
-                    AND LOWER(COALESCE(subscription_tier, 'free')) IN ('standard', 'basic')
-                    AND (LOWER(COALESCE(subscription_status, 'active')) IN ('active', 'trialing') OR subscription_ends_at > ?) THEN 2
+                    AND (
+                        (
+                            LOWER(COALESCE(subscription_tier, 'free')) IN ('standard', 'basic')
+                            AND (LOWER(COALESCE(subscription_status, 'active')) IN ('active', 'trialing') OR subscription_ends_at > ?)
+                        )
+                        OR EXISTS (
+                            SELECT 1
+                            FROM users
+                            WHERE users.id = businesses.user_id
+                                AND LOWER(COALESCE(users.complimentary_plan_tier, 'free')) IN ('standard', 'pro')
+                        )
+                    ) THEN 2
                 ELSE 1
             END DESC
         ", [$now]);

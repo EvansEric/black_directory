@@ -68,21 +68,18 @@ class extends Component
 
     public function getUsersByPlan(): array
     {
-        return [
-            'free' => User::where('is_admin', false)->whereDoesntHave('businesses', function ($query) {
-                $query->whereIn('subscription_tier', [SubscriptionGating::TIER_STANDARD, SubscriptionGating::TIER_PRO]);
-            })->count(),
-            'standard' => User::where('is_admin', false)->whereHas('businesses', function ($query) {
-                $query->where('subscription_tier', SubscriptionGating::TIER_STANDARD)->where(function ($q) {
-                    $q->where('subscription_status', 'active')->orWhere('subscription_status', 'trialing');
-                });
-            })->distinct()->count(),
-            'pro' => User::where('is_admin', false)->whereHas('businesses', function ($query) {
-                $query->where('subscription_tier', SubscriptionGating::TIER_PRO)->where(function ($q) {
-                    $q->where('subscription_status', 'active')->orWhere('subscription_status', 'trialing');
-                });
-            })->distinct()->count(),
-        ];
+        return User::query()
+            ->where('is_admin', false)
+            ->get()
+            ->groupBy(fn (User $user): string => SubscriptionGating::getOwnerTier($user))
+            ->map->count()
+            ->only([SubscriptionGating::TIER_FREE, SubscriptionGating::TIER_STANDARD, SubscriptionGating::TIER_PRO])
+            ->union([
+                SubscriptionGating::TIER_FREE => 0,
+                SubscriptionGating::TIER_STANDARD => 0,
+                SubscriptionGating::TIER_PRO => 0,
+            ])
+            ->all();
     }
 
     public function getNewUsersTrend(): array
@@ -305,7 +302,7 @@ class extends Component
         abort_unless(Auth::user()->is_super_admin, 403);
 
         $plans->upgrade(User::findOrFail($userId), $tier);
-        session()->flash('status', 'User plan upgraded successfully.');
+        session()->flash('status', 'Complimentary plan access granted successfully.');
     }
 
     public function makeSuperAdmin(int $userId): void
@@ -325,10 +322,11 @@ class extends Component
         session()->flash('status', 'Admin status removed from ' . $user->name);
     }
 
-    public function verifyBusiness(int $businessId): void
+    public function verifyBusiness(int $businessId, AdminUserPlanService $plans): void
     {
         $business = Business::findOrFail($businessId);
         $business->update(['is_verified' => true]);
+        $plans->applyComplimentaryPlanTo($business->user);
         session()->flash('status', 'Business verified successfully.');
     }
 
@@ -851,6 +849,11 @@ class extends Component
                                                 <span class="inline-flex items-center rounded-full bg-slate-100 px-3 py-1 text-xs font-bold text-slate-800">
                                                     {{ SubscriptionGating::TIERS[$userTier]['name'] }}
                                                 </span>
+                                                @if (SubscriptionGating::complimentaryTier($user) !== SubscriptionGating::TIER_FREE)
+                                                    <span class="mt-1 inline-flex items-center rounded-full bg-purple-100 px-2 py-0.5 text-[10px] font-bold uppercase tracking-wide text-purple-800">
+                                                        Complimentary
+                                                    </span>
+                                                @endif
                                             </td>
                                             <td class="px-6 py-4 text-sm">
                                                 @if ($user->is_admin)
@@ -883,9 +886,9 @@ class extends Component
                                                             <button
                                                                 type="button"
                                                                 wire:click="upgradeUserTier({{ $user->id }}, '{{ SubscriptionGating::TIER_STANDARD }}')"
-                                                                data-toastr-confirm="Upgrade {{ $user->name }} to Standard?"
+                                                                data-toastr-confirm="Grant {{ $user->name }} complimentary Standard access?"
                                                                 data-toastr-type="warning"
-                                                                data-toastr-confirm-label="Upgrade to Standard"
+                                                                data-toastr-confirm-label="Grant Standard"
                                                                 class="rounded-lg bg-blue-600 px-3 py-1.5 text-xs font-bold text-white hover:bg-blue-500 transition"
                                                                 title="Upgrade to Standard"
                                                             >
@@ -896,9 +899,9 @@ class extends Component
                                                             <button
                                                                 type="button"
                                                                 wire:click="upgradeUserTier({{ $user->id }}, '{{ SubscriptionGating::TIER_PRO }}')"
-                                                                data-toastr-confirm="Upgrade {{ $user->name }} to Pro?"
+                                                                data-toastr-confirm="Grant {{ $user->name }} complimentary Pro access?"
                                                                 data-toastr-type="warning"
-                                                                data-toastr-confirm-label="Upgrade to Pro"
+                                                                data-toastr-confirm-label="Grant Pro"
                                                                 class="rounded-lg bg-amber-600 px-3 py-1.5 text-xs font-bold text-white hover:bg-amber-500 transition"
                                                                 title="Upgrade to Pro"
                                                             >

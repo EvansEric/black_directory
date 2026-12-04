@@ -96,15 +96,13 @@ class SubscriptionGating
             $rawTier = self::TIER_STANDARD;
         }
 
-        if (! isset(self::TIERS[$rawTier]) || $rawTier === self::TIER_FREE) {
-            return self::TIER_FREE;
+        $effectiveTier = isset(self::TIERS[$rawTier]) ? $rawTier : self::TIER_FREE;
+
+        if (! self::hasActiveSubscription($listing)) {
+            $effectiveTier = self::TIER_FREE;
         }
 
-        if (self::hasActiveSubscription($listing)) {
-            return $rawTier;
-        }
-
-        return self::TIER_FREE;
+        return self::higherTier($effectiveTier, self::complimentaryTier($listing->user));
     }
 
     /**
@@ -213,15 +211,16 @@ class SubscriptionGating
      */
     public static function getOwnerTier(User $user): string
     {
+        $complimentaryTier = self::complimentaryTier($user);
         $business = self::getOwnerPlanBusiness($user);
 
         if ($business) {
-            return self::getEffectiveTier($business);
+            return self::higherTier(self::getEffectiveTier($business), $complimentaryTier);
         }
 
         return self::ownerHasVerifiedBusiness($user)
-            ? (self::pendingTier($user) ?? self::TIER_FREE)
-            : self::TIER_FREE;
+            ? self::higherTier(self::pendingTier($user) ?? self::TIER_FREE, $complimentaryTier)
+            : $complimentaryTier;
     }
 
     public static function ownerHasVerifiedBusiness(User $user): bool
@@ -305,5 +304,25 @@ class SubscriptionGating
         $limit = self::businessLimit($user);
 
         return $limit === null || $user->businesses()->count() < $limit;
+    }
+
+    public static function complimentaryTier(?User $user): string
+    {
+        $tier = strtolower((string) $user?->complimentary_plan_tier);
+
+        return in_array($tier, [self::TIER_STANDARD, self::TIER_PRO], true)
+            ? $tier
+            : self::TIER_FREE;
+    }
+
+    private static function higherTier(string $first, string $second): string
+    {
+        $priority = [
+            self::TIER_FREE => 0,
+            self::TIER_STANDARD => 1,
+            self::TIER_PRO => 2,
+        ];
+
+        return ($priority[$second] ?? 0) > ($priority[$first] ?? 0) ? $second : $first;
     }
 }

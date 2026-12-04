@@ -32,11 +32,9 @@ class AdminUserPlanService
             throw new HttpException(409, "{$user->name} already has this tier or a higher one.");
         }
 
-        if (! SubscriptionGating::ownerHasVerifiedBusiness($user)) {
-            throw new HttpException(409, 'Verify at least one business before upgrading this user.');
-        }
-
         DB::transaction(function () use ($user, $tier): void {
+            $user->forceFill(['complimentary_plan_tier' => $tier])->save();
+
             $user->businesses()
                 ->where('is_verified', true)
                 ->update([
@@ -46,5 +44,23 @@ class AdminUserPlanService
                     'subscription_ends_at' => null,
                 ]);
         });
+    }
+
+    public function applyComplimentaryPlanTo(User $user): void
+    {
+        $tier = SubscriptionGating::complimentaryTier($user);
+
+        if ($tier === SubscriptionGating::TIER_FREE) {
+            return;
+        }
+
+        $user->businesses()
+            ->where('is_verified', true)
+            ->update([
+                'subscription_tier' => $tier,
+                'subscription_status' => 'active',
+                'billing_cycle' => null,
+                'subscription_ends_at' => null,
+            ]);
     }
 }

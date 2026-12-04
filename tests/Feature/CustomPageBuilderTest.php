@@ -154,6 +154,42 @@ it('updates section visibility in real time', function () {
         ->assertSee('Real-time HTML');
 });
 
+it('persists section order immediately from drag and arrow controls', function () {
+    $business = customPageBusiness();
+
+    Livewire::actingAs($business->user)
+        ->test('pages::custom-page-editor', ['business' => $business])
+        ->assertSeeHtml('wire:sort="moveSectionTo"')
+        ->assertSeeHtml('style="order: 0"')
+        ->call('moveSectionTo', 'reviews', 1)
+        ->assertDispatched('custom-page-sections-updated', slug: 'custom-shop')
+        ->assertSet('page.sections.1', 'reviews')
+        ->assertSeeHtml('data-builder-section="reviews" style="order: 1"');
+
+    expect($business->fresh()->custom_page['sections'][1])->toBe('reviews');
+
+    Livewire::actingAs($business->user)
+        ->test('pages::custom-page-editor', ['business' => $business->fresh()])
+        ->call('moveSection', 'reviews', 1)
+        ->assertDispatched('custom-page-sections-updated', slug: 'custom-shop')
+        ->assertSet('page.sections.2', 'reviews');
+
+    expect($business->fresh()->custom_page['sections'][2])->toBe('reviews');
+
+    Livewire::actingAs($business->user)
+        ->test('pages::custom-page-editor', ['business' => $business->fresh()])
+        ->call('moveSectionTo', 'section-reviews', 4)
+        ->assertSet('page.sections.4', 'reviews');
+
+    Livewire::actingAs($business->user)
+        ->test('pages::custom-page-editor', ['business' => $business->fresh()])
+        ->call('moveSectionTo', '"reviews"', 6)
+        ->assertSet('page.sections.6', 'reviews');
+
+    $this->get(route('business.link', $business->custom_slug))
+        ->assertOk();
+});
+
 it('renders uploaded menus on the public custom page', function () {
     $business = customPageBusiness([
         'custom_page' => [

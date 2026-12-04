@@ -64,16 +64,50 @@ class extends Component
         ];
     }
 
-    public function moveSection(int $index, int $direction): void
+    public function moveSection(string $section, int $direction): void
     {
+        $this->authorizeOwner();
+
+        $index = array_search($section, $this->page['sections'], true);
         $target = $index + $direction;
 
-        if (! isset($this->page['sections'][$target])) {
+        if ($index === false || ! isset($this->page['sections'][$target])) {
             return;
         }
 
         [$this->page['sections'][$index], $this->page['sections'][$target]] =
             [$this->page['sections'][$target], $this->page['sections'][$index]];
+
+        $this->persistSectionOrder();
+    }
+
+    public function moveSectionTo(string $section, int $position): void
+    {
+        $this->authorizeOwner();
+        $section = trim(trim($section), "'\"");
+
+        if (str_starts_with($section, 'section-')) {
+            $section = substr($section, strlen('section-'));
+        }
+
+        $currentPosition = array_search($section, $this->page['sections'], true);
+
+        if ($currentPosition === false) {
+            abort(422, 'The requested page section does not exist.');
+        }
+
+        $targetPosition = max(0, min($position, count($this->page['sections']) - 1));
+
+        if ($currentPosition === $targetPosition) {
+            return;
+        }
+
+        $sections = $this->page['sections'];
+        array_splice($sections, $currentPosition, 1);
+        array_splice($sections, $targetPosition, 0, [$section]);
+        $this->page['sections'] = array_values($sections);
+
+        $this->persistSectionOrder();
     }
 
     public function updatedPage(mixed $value, ?string $key = null): void
@@ -171,6 +205,14 @@ class extends Component
             403
         );
     }
+
+    private function persistSectionOrder(): void
+    {
+        $customPage = is_array($this->business->custom_page) ? $this->business->custom_page : [];
+        $customPage['sections'] = $this->page['sections'];
+        $this->business->update(['custom_page' => $customPage]);
+        $this->dispatch('custom-page-sections-updated', slug: $this->business->custom_slug);
+    }
 }; ?>
 
 <div class="min-h-screen bg-slate-100">
@@ -196,7 +238,7 @@ class extends Component
         @endif
 
         <form wire:submit="save" class="grid gap-6 lg:grid-cols-[1fr_340px]">
-            <div class="space-y-5">
+            <div class="flex flex-col gap-5">
                 <section class="rounded-2xl bg-white p-6 shadow-sm">
                     <h2 class="font-bold text-slate-900">Page theme</h2>
                     <div class="mt-4 grid gap-4 sm:grid-cols-3">
@@ -214,7 +256,7 @@ class extends Component
                 </section>
 
                 @if ($page['enabled']['hero'] ?? true)
-                <section class="rounded-2xl bg-white p-6 shadow-sm">
+                <section class="rounded-2xl bg-white p-6 shadow-sm" style="order: {{ array_search('hero', $page['sections'], true) }}">
                     <h2 class="font-bold text-slate-900">Hero</h2>
                     <div class="mt-4 space-y-4">
                         <input wire:model="page.hero_title" maxlength="120" class="w-full rounded-xl border border-slate-200 px-4 py-3" placeholder="Page title">
@@ -232,28 +274,29 @@ class extends Component
                 </section>
                 @endif
 
-                <section class="rounded-2xl bg-white p-6 shadow-sm">
-                    <h2 class="font-bold text-slate-900">Page content</h2>
-                    @if ($page['enabled']['about'] ?? true)
+                @if ($page['enabled']['about'] ?? true)
+                <section class="rounded-2xl bg-white p-6 shadow-sm" style="order: {{ array_search('about', $page['sections'], true) }}">
+                    <h2 class="font-bold text-slate-900">About</h2>
                     <label class="mt-4 block text-xs font-semibold text-slate-600">
-                        About
+                        About content
                         <textarea wire:model="page.about" rows="6" maxlength="5000" class="mt-1 w-full rounded-xl border border-slate-200 p-4"></textarea>
                     </label>
-                    @endif
-                    @if ($page['enabled']['html'] ?? false)
+                </section>
+                @endif
+
+                @if ($page['enabled']['html'] ?? false)
+                <section class="rounded-2xl bg-white p-6 shadow-sm" style="order: {{ array_search('html', $page['sections'], true) }}">
+                    <h2 class="font-bold text-slate-900">Custom HTML</h2>
                     <label class="mt-5 block text-xs font-semibold text-slate-600">
-                        Custom HTML
+                        HTML content
                         <textarea wire:model="page.custom_html" rows="7" maxlength="10000" class="mt-1 w-full rounded-xl border border-slate-200 p-4 font-mono text-sm" placeholder="<h2>Our story</h2><p>...</p>"></textarea>
                         <span class="mt-1 block text-xs font-normal text-slate-500">Scripts, forms, styles, and event handlers are removed. Links are allowed.</span>
                     </label>
-                    @endif
-                    @if (! ($page['enabled']['about'] ?? true) && ! ($page['enabled']['html'] ?? false))
-                        <p class="mt-3 text-sm text-slate-500">Enable About or Custom HTML in the Sections panel to edit its content.</p>
-                    @endif
                 </section>
+                @endif
 
                 @if ($page['enabled']['hours'] ?? true)
-                <section class="rounded-2xl bg-white p-6 shadow-sm">
+                <section class="rounded-2xl bg-white p-6 shadow-sm" style="order: {{ array_search('hours', $page['sections'], true) }}">
                     <h2 class="font-bold text-slate-900">Business hours</h2>
                     <div class="mt-4 grid gap-3 sm:grid-cols-2">
                         @foreach ($page['hours'] as $day => $hours)
@@ -267,7 +310,7 @@ class extends Component
                 @endif
 
                 @if ($page['enabled']['menus'] ?? true)
-                <section class="rounded-2xl bg-white p-6 shadow-sm">
+                <section class="rounded-2xl bg-white p-6 shadow-sm" style="order: {{ array_search('menus', $page['sections'], true) }}">
                     <h2 class="font-bold text-slate-900">Menus</h2>
                     <p class="mt-1 text-xs text-slate-500">Upload up to 3 menus to display as images or PDF links.</p>
                     <div class="mt-4 space-y-3">
@@ -290,7 +333,7 @@ class extends Component
                 @endif
 
                 @if ($page['enabled']['gallery'] ?? true)
-                <section class="rounded-2xl bg-white p-6 shadow-sm">
+                <section class="rounded-2xl bg-white p-6 shadow-sm" style="order: {{ array_search('gallery', $page['sections'], true) }}">
                     <h2 class="font-bold text-slate-900">Gallery</h2>
                     <div class="mt-4 grid grid-cols-2 gap-3 sm:grid-cols-4">
                         @foreach ($page['gallery'] as $index => $image)
@@ -309,7 +352,7 @@ class extends Component
                 @endif
 
                 @if ($page['enabled']['contact'] ?? true)
-                    <section class="rounded-2xl bg-white p-6 shadow-sm" data-builder-section="contact">
+                    <section class="rounded-2xl bg-white p-6 shadow-sm" data-builder-section="contact" style="order: {{ array_search('contact', $page['sections'], true) }}">
                         <h2 class="font-bold text-slate-900">Contact section</h2>
                         <p class="mt-1 text-xs text-slate-500">Uses the phone, website, and address from the business profile.</p>
                         <div class="mt-4 grid gap-2 rounded-xl bg-slate-50 p-4 text-sm text-slate-600">
@@ -321,7 +364,7 @@ class extends Component
                 @endif
 
                 @if ($page['enabled']['social'] ?? true)
-                    <section class="rounded-2xl bg-white p-6 shadow-sm" data-builder-section="social">
+                    <section class="rounded-2xl bg-white p-6 shadow-sm" data-builder-section="social" style="order: {{ array_search('social', $page['sections'], true) }}">
                         <h2 class="font-bold text-slate-900">Social section</h2>
                         <p class="mt-1 text-xs text-slate-500">Uses the social links saved in the business profile.</p>
                         <div class="mt-4 flex flex-wrap gap-2">
@@ -335,7 +378,7 @@ class extends Component
                 @endif
 
                 @if ($page['enabled']['reviews'] ?? true)
-                    <section class="rounded-2xl bg-white p-6 shadow-sm" data-builder-section="reviews">
+                    <section class="rounded-2xl bg-white p-6 shadow-sm" data-builder-section="reviews" style="order: {{ array_search('reviews', $page['sections'], true) }}">
                         <h2 class="font-bold text-slate-900">Reviews section</h2>
                         <p class="mt-1 text-xs text-slate-500">Displays the business rating and links to customer reviews automatically.</p>
                         @if ($business->reviews_count)
@@ -350,16 +393,19 @@ class extends Component
             <aside class="h-fit space-y-5 lg:sticky lg:top-6">
                 <section class="rounded-2xl bg-white p-6 shadow-sm">
                     <h2 class="font-bold text-slate-900">Sections</h2>
-                    <p class="mt-1 text-xs text-slate-500">Choose what appears and reorder it with the arrows.</p>
-                    <div class="mt-4 space-y-2">
+                    <p class="mt-1 text-xs text-slate-500">Drag a handle to reorder sections, or use the arrow buttons.</p>
+                    <div class="mt-4 space-y-2" wire:sort="moveSectionTo">
                         @foreach ($page['sections'] as $index => $section)
-                            <div class="flex items-center gap-3 rounded-xl border border-slate-200 p-3" wire:key="section-{{ $section }}">
-                                <input type="checkbox" wire:model.live="page.enabled.{{ $section }}" class="rounded border-slate-300 text-amber-600">
+                            <div class="flex items-center gap-3 rounded-xl border border-slate-200 bg-white p-3" wire:key="section-{{ $section }}" wire:sort:item="'{{ $section }}'">
+                                <button type="button" wire:sort:handle class="cursor-grab touch-none text-slate-400 active:cursor-grabbing" aria-label="Drag to reorder {{ $section === 'html' ? 'Custom HTML' : $section }}">
+                                    <i class="fa-solid fa-grip-vertical"></i>
+                                </button>
+                                <input type="checkbox" wire:model.live="page.enabled.{{ $section }}" wire:sort:ignore class="rounded border-slate-300 text-amber-600">
                                 <span class="flex-1 text-sm font-semibold capitalize text-slate-700">{{ $section === 'html' ? 'Custom HTML' : $section }}</span>
-                                <button type="button" wire:click="moveSection({{ $index }}, -1)" @disabled($index === 0) class="text-slate-400 hover:text-slate-800 disabled:opacity-20" aria-label="Move {{ $section }} up">
+                                <button type="button" wire:click="moveSection('{{ $section }}', -1)" wire:sort:ignore @disabled($index === 0) class="text-slate-400 hover:text-slate-800 disabled:opacity-20" aria-label="Move {{ $section }} up">
                                     <i class="fa-solid fa-chevron-up"></i>
                                 </button>
-                                <button type="button" wire:click="moveSection({{ $index }}, 1)" @disabled($index === count($page['sections']) - 1) class="text-slate-400 hover:text-slate-800 disabled:opacity-20" aria-label="Move {{ $section }} down">
+                                <button type="button" wire:click="moveSection('{{ $section }}', 1)" wire:sort:ignore @disabled($index === count($page['sections']) - 1) class="text-slate-400 hover:text-slate-800 disabled:opacity-20" aria-label="Move {{ $section }} down">
                                     <i class="fa-solid fa-chevron-down"></i>
                                 </button>
                             </div>

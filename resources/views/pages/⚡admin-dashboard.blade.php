@@ -526,12 +526,6 @@ class extends Component
                                 <p class="text-sm font-semibold text-slate-700 mb-2">Business Management</p>
                                 <p class="text-xs text-slate-500">Filter and manage business verification requests</p>
                             </div>
-                            <button
-                                wire:click="setSection('user-management')"
-                                class="rounded-lg bg-slate-700 px-4 py-2.5 text-sm font-bold text-white hover:bg-slate-600 transition whitespace-nowrap"
-                            >
-                                <i class="fa-solid fa-users-gear mr-2"></i> Manage Users
-                            </button>
                         </div>
                         <form wire:submit="filterBusinesses" class="flex flex-wrap items-end gap-3">
                             <div>

@@ -1,7 +1,6 @@
 @component('layouts.app', ['title' => 'Review Verification | Noir Directory'])
     <livewire:navigation />
     <main class="mx-auto w-full max-w-4xl grow px-4 py-10 sm:px-6">
-        <a href="{{ route('admin.dashboard') }}" class="text-sm font-semibold text-amber-700 hover:underline">&larr; Admin dashboard</a>
         <h1 class="mt-4 font-serif text-3xl font-bold text-slate-900">Review Verification</h1>
         <p class="mt-2 text-sm text-slate-600">Check that the receipt or booking confirmation identifies the business and matches the reference. Your own requests and requests for businesses you own must be handled by another admin. Evidence is deleted after a decision.</p>
         @if (session('status'))

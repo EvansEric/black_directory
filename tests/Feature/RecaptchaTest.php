@@ -1,5 +1,6 @@
 <?php
 
+use App\Models\User;
 use App\Services\Recaptcha;
 use Illuminate\Support\Facades\Http;
 use Illuminate\Validation\ValidationException;
@@ -8,6 +9,7 @@ use Livewire\Livewire;
 beforeEach(function () {
     config([
         'app.url' => 'https://noirdirectory.example',
+        'services.recaptcha.enabled' => true,
         'services.recaptcha.site_key' => 'site-key',
         'services.recaptcha.secret_key' => 'secret-key',
         'services.recaptcha.minimum_score' => 0.5,
@@ -59,6 +61,7 @@ it('rejects low scores, mismatched actions, and incorrect hostnames', function (
 
 it('does not require tokens when reCAPTCHA credentials are not configured', function () {
     config([
+        'services.recaptcha.enabled' => false,
         'services.recaptcha.site_key' => null,
         'services.recaptcha.secret_key' => null,
     ]);
@@ -82,6 +85,21 @@ it('requires a Livewire submission to satisfy configured reCAPTCHA', function ()
         ->set('registerPassword_confirmation', 'password123')
         ->call('register', '')
         ->assertHasErrors(['recaptcha']);
+});
+
+it('passes a valid token through the Livewire login action', function () {
+    $user = User::factory()->create();
+    Http::fake([
+        'https://recaptcha.test/siteverify' => Http::response(googleRecaptchaResponse()),
+    ]);
+
+    Livewire::test('auth-modal')
+        ->set('loginEmail', $user->email)
+        ->set('loginPassword', 'password')
+        ->call('login', 'valid-token')
+        ->assertHasNoErrors();
+
+    $this->assertAuthenticatedAs($user);
 });
 
 it('loads the v3 client only when configured', function () {

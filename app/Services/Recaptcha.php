@@ -12,7 +12,9 @@ class Recaptcha
 {
     public function enabled(): bool
     {
-        return filled(config('services.recaptcha.site_key')) && filled(config('services.recaptcha.secret_key'));
+        return (bool) config('services.recaptcha.enabled')
+            && filled(config('services.recaptcha.site_key'))
+            && filled(config('services.recaptcha.secret_key'));
     }
 
     public function verifyOrFail(?string $token, string $action, Request $request): void
@@ -44,8 +46,18 @@ class Recaptcha
         }
 
         $hostname = strtolower((string) ($response->json('hostname') ?? ''));
-        $allowedHost = strtolower((string) parse_url(config('app.url'), PHP_URL_HOST));
-        $validHostname = $hostname !== '' && ($allowedHost === '' || in_array($hostname, [$allowedHost, 'www.'.$allowedHost], true));
+        $allowedHosts = array_values(array_unique(array_filter([
+            strtolower($request->getHost()),
+            strtolower((string) parse_url(config('app.url'), PHP_URL_HOST)),
+        ])));
+        $allowedHosts = collect($allowedHosts)
+            ->flatMap(fn (string $host): array => [
+                $host,
+                str_starts_with($host, 'www.') ? substr($host, 4) : 'www.'.$host,
+            ])
+            ->unique()
+            ->all();
+        $validHostname = $hostname !== '' && in_array($hostname, $allowedHosts, true);
         $valid = $response->successful()
             && $response->json('success') === true
             && $response->json('action') === $action

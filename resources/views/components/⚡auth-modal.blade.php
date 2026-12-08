@@ -55,7 +55,7 @@ new class extends Component
         $this->dispatch('password-reset-sent');
     }
 
-    public function login(TwoFactorAuthentication $twoFactor, string $recaptchaToken = ''): void
+    public function login(string $recaptchaToken = ''): void
     {
         app(Recaptcha::class)->verifyOrFail($recaptchaToken, 'auth_login', request());
 
@@ -79,6 +79,7 @@ new class extends Component
         }
 
         $user = User::where('email', $credentials['loginEmail'])->firstOrFail();
+        $twoFactor = app(TwoFactorAuthentication::class);
 
         if ($twoFactor->isEnabled($user)) {
             Session::put('two_factor.pending_user_id', $user->id);

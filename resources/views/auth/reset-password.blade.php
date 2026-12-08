@@ -4,6 +4,7 @@
     <meta charset="UTF-8">
     <meta name="viewport" content="width=device-width, initial-scale=1.0">
     <x-seo title="Reset Password | Noir Directory" />
+    <x-recaptcha-script />
     @vite(['resources/css/app.css', 'resources/js/app.js'])
 </head>
 <body class="min-h-screen bg-slate-50">
@@ -18,7 +19,7 @@
                 </div>
             @endif
 
-            <form method="POST" action="{{ route('password.update') }}" class="mt-6 space-y-4">
+            <form method="POST" action="{{ route('password.update') }}" class="mt-6 space-y-4" data-recaptcha-action="password_reset">
                 @csrf
                 <input type="hidden" name="token" value="{{ $token }}">
                 <input type="hidden" name="email" value="{{ $email }}">
@@ -33,6 +34,7 @@
                     <x-password-input name="password_confirmation" required class="rounded-xl border border-slate-200 px-3.5 py-2.5 text-sm focus:outline-none focus:ring-2 focus:ring-amber-500" />
                 </div>
 
+                <x-recaptcha-field action="password_reset" />
                 <button type="submit" class="w-full rounded-xl bg-amber-600 px-4 py-3 text-sm font-bold text-white transition hover:bg-amber-500">
                     Update Password
                 </button>

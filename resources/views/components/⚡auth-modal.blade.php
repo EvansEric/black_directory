@@ -2,6 +2,7 @@
 
 use App\Models\User;
 use App\Services\PendingPlanSelection;
+use App\Services\Recaptcha;
 use App\Services\SubscriptionGating;
 use App\Services\TwoFactorAuthentication;
 use Illuminate\Auth\Events\Registered;
@@ -28,9 +29,10 @@ new class extends Component
     public string $forgotEmail = '';
     public string $forgotMessage = '';
 
-    public function requestPasswordReset(): void
+    public function requestPasswordReset(string $recaptchaToken = ''): void
     {
         $this->forgotMessage = '';
+        app(Recaptcha::class)->verifyOrFail($recaptchaToken, 'password_reset_request', request());
 
         $credentials = $this->validate([
             'forgotEmail' => ['required', 'email'],
@@ -53,8 +55,10 @@ new class extends Component
         $this->dispatch('password-reset-sent');
     }
 
-    public function login(TwoFactorAuthentication $twoFactor): void
+    public function login(TwoFactorAuthentication $twoFactor, string $recaptchaToken = ''): void
     {
+        app(Recaptcha::class)->verifyOrFail($recaptchaToken, 'auth_login', request());
+
         $credentials = $this->validate([
             'loginEmail' => ['required', 'email'],
             'loginPassword' => ['required', 'string'],
@@ -95,8 +99,10 @@ new class extends Component
         $this->redirect($this->afterAuthenticationUrl($user));
     }
 
-    public function register(): void
+    public function register(string $recaptchaToken = ''): void
     {
+        app(Recaptcha::class)->verifyOrFail($recaptchaToken, 'auth_register', request());
+
         $data = $this->validate([
             'registerName' => ['required', 'string', 'max:255'],
             'registerEmail' => ['required', 'email', 'unique:users,email'],
@@ -207,7 +213,8 @@ new class extends Component
             </div>
 
         {{-- Login Form --}}
-        <form x-show="tab === 'login'" wire:submit="login" class="space-y-4">
+        <form x-data="recaptchaForm" x-show="tab === 'login'" @submit.prevent="submit('login', 'auth_login')" class="space-y-4">
+            <x-recaptcha-field action="auth_login" />
             <div>
                 <label class="block text-xs font-semibold text-slate-700 mb-1">Email Address</label>
                 <input type="email" wire:model="loginEmail" placeholder="you@example.com"
@@ -230,7 +237,7 @@ new class extends Component
 
             <button type="submit"
                 class="w-full py-3 bg-amber-600 hover:bg-amber-500 text-white font-bold rounded-xl text-sm transition shadow-lg shadow-amber-900/20"
-                wire:loading.attr="disabled" wire:target="login"
+                :disabled="recaptchaBusy" wire:loading.attr="disabled" wire:target="login"
             >
                 <span wire:loading.remove wire:target="login">Log In</span>
                 <span wire:loading wire:target="login">Logging in...</span>
@@ -238,7 +245,8 @@ new class extends Component
         </form>
 
         {{-- Forgot Password Form --}}
-        <form x-show="tab === 'forgot'" wire:submit="requestPasswordReset" class="space-y-4" x-on:password-reset-sent.window="tab = 'login'">
+        <form x-data="recaptchaForm" x-show="tab === 'forgot'" @submit.prevent="submit('requestPasswordReset', 'password_reset_request')" class="space-y-4" x-on:password-reset-sent.window="tab = 'login'">
+            <x-recaptcha-field action="password_reset_request" />
             <div class="text-sm text-slate-600">
                 Enter your email and we’ll send you a secure link to reset your password.
             </div>
@@ -252,7 +260,7 @@ new class extends Component
 
             <button type="submit"
                 class="w-full py-3 bg-amber-600 hover:bg-amber-500 text-white font-bold rounded-xl text-sm transition shadow-lg shadow-amber-900/20"
-                wire:loading.attr="disabled" wire:target="requestPasswordReset"
+                :disabled="recaptchaBusy" wire:loading.attr="disabled" wire:target="requestPasswordReset"
             >
                 <span wire:loading.remove wire:target="requestPasswordReset">Send Reset Link</span>
                 <span wire:loading wire:target="requestPasswordReset">Sending...</span>
@@ -264,7 +272,8 @@ new class extends Component
         </form>
 
         {{-- Register Form --}}
-        <form x-show="tab === 'register'" wire:submit="register" class="space-y-4">
+        <form x-data="recaptchaForm" x-show="tab === 'register'" @submit.prevent="submit('register', 'auth_register')" class="space-y-4">
+            <x-recaptcha-field action="auth_register" />
             <div>
                 <label class="block text-xs font-semibold text-slate-700 mb-1">Full Name</label>
                 <input type="text" wire:model="registerName" placeholder="Jordan Ellis"
@@ -294,7 +303,7 @@ new class extends Component
 
             <button type="submit"
                 class="w-full py-3 bg-amber-600 hover:bg-amber-500 text-white font-bold rounded-xl text-sm transition shadow-lg shadow-amber-900/20"
-                wire:loading.attr="disabled" wire:target="register"
+                :disabled="recaptchaBusy" wire:loading.attr="disabled" wire:target="register"
             >
                 <span wire:loading.remove wire:target="register">Create Account</span>
                 <span wire:loading wire:target="register">Creating account...</span>

@@ -21,6 +21,7 @@
     <meta name="theme-color" content="#0f172a">
     <meta name="format-detection" content="telephone=no">
 
+    <x-recaptcha-script />
     @vite(['resources/css/app.css', 'resources/js/app.js'])
     @livewireStyles
 </head>

@@ -59,9 +59,9 @@ Route::middleware('auth')->group(function () {
     })->name('verification.notice');
     Route::get('/businesses/{business}/reviews/create', [ReviewController::class, 'create'])->name('reviews.create');
     Route::post('/businesses/{business}/reviews/verification', [ReviewController::class, 'requestVerification'])
-        ->middleware('throttle:5,1')->name('reviews.verify');
+        ->middleware(['throttle:5,1', 'recaptcha:review_evidence'])->name('reviews.verify');
     Route::post('/businesses/{business}/reviews', [ReviewController::class, 'store'])
-        ->middleware('throttle:10,1')->name('reviews.store');
+        ->middleware(['throttle:10,1', 'recaptcha:review_publish'])->name('reviews.store');
     Route::livewire('/profile', 'pages::profile')->name('profile');
     Route::livewire('/settings', 'pages::settings')->name('settings');
     Route::get('/places/autocomplete', [PlacesAutocompleteController::class, 'index'])
@@ -98,4 +98,5 @@ Route::get('/auth/google', [GoogleAuthController::class, 'redirect'])->name('aut
 Route::get('/auth/google/callback', [GoogleAuthController::class, 'callback'])->name('auth.google.callback');
 
 Route::get('/reset-password/{token}', [PasswordResetController::class, 'create'])->name('password.reset');
-Route::post('/reset-password', [PasswordResetController::class, 'store'])->name('password.update');
+Route::post('/reset-password', [PasswordResetController::class, 'store'])
+    ->middleware('recaptcha:password_reset')->name('password.update');

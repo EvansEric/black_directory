@@ -132,6 +132,53 @@ const customPageChannel = typeof BroadcastChannel === 'undefined'
 
 window.toastr = toastr;
 
+const recaptchaToken = (action) => new Promise((resolve, reject) => {
+    const waitForRecaptcha = (attempt = 0) => {
+        if (window.grecaptcha?.execute && window.noirRecaptchaSiteKey) {
+            window.grecaptcha.ready(() => {
+                window.grecaptcha.execute(window.noirRecaptchaSiteKey, { action })
+                    .then(resolve)
+                    .catch(reject);
+            });
+            return;
+        }
+
+        if (attempt >= 50) {
+            reject(new Error('Verification could not be loaded.'));
+            return;
+        }
+
+        window.setTimeout(() => waitForRecaptcha(attempt + 1), 100);
+    };
+
+    waitForRecaptcha();
+});
+
+window.noirRecaptcha = { token: recaptchaToken };
+
+document.addEventListener('submit', async (event) => {
+    const form = event.target;
+    const action = form instanceof HTMLFormElement ? form.dataset.recaptchaAction : null;
+
+    if (! action || form.dataset.recaptchaVerified === 'true' || ! window.noirRecaptchaSiteKey) {
+        return;
+    }
+
+    event.preventDefault();
+
+    try {
+        const token = await recaptchaToken(action);
+        const field = form.querySelector('input[name="recaptcha_token"]');
+        if (field instanceof HTMLInputElement) {
+            field.value = token;
+        }
+        form.dataset.recaptchaVerified = 'true';
+        form.requestSubmit();
+    } catch (error) {
+        toastr.show(error.message || 'Verification could not be completed.', 'error');
+    }
+}, true);
+
 document.addEventListener('custom-page-sections-updated', (event) => {
     customPageChannel?.postMessage({ slug: event.detail?.slug });
 });
@@ -172,6 +219,29 @@ document.addEventListener('click', async (event) => {
 }, true);
 
 document.addEventListener('alpine:init', () => {
+    Alpine.data('recaptchaForm', () => ({
+        recaptchaBusy: false,
+
+        async submit(method, action) {
+            if (this.recaptchaBusy) {
+                return;
+            }
+
+            this.recaptchaBusy = true;
+
+            try {
+                const token = window.noirRecaptchaSiteKey
+                    ? await recaptchaToken(action)
+                    : '';
+                await this.$wire.call(method, token);
+            } catch (error) {
+                toastr.show(error.message || 'Verification could not be completed.', 'error');
+            } finally {
+                this.recaptchaBusy = false;
+            }
+        },
+    }));
+
     Alpine.store('theme', {
         dark: localStorage.getItem('noir_theme') === 'dark',
 

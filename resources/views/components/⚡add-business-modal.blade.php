@@ -5,6 +5,7 @@ use App\Rules\YouTubeUrl;
 use App\Services\BusinessDescription;
 use App\Services\Geocoder;
 use App\Services\QrCodeGenerator;
+use App\Services\Recaptcha;
 use App\Services\SubscriptionGating;
 use Illuminate\Http\UploadedFile;
 use Illuminate\Support\Facades\Auth;
@@ -105,13 +106,19 @@ new class extends Component
         ];
     }
 
-    public function save(): void
+    public function save(string $recaptchaToken = ''): void
     {
         if (! Auth::check()) {
             $this->dispatch('open-auth-modal');
 
             return;
         }
+
+        app(Recaptcha::class)->verifyOrFail(
+            $recaptchaToken,
+            $this->editingBusinessId ? 'business_edit' : 'business_create',
+            request()
+        );
 
         if ($this->editingBusinessId) {
             abort_unless(
@@ -592,7 +599,8 @@ new class extends Component
             <p class="text-slate-500 text-xs mt-1">{{ $editingBusinessId ? 'Keep your listing details current for customers.' : 'Join the directory and connect with customers in your neighborhood.' }}</p>
         </div>
 
-        <form wire:submit="save" class="space-y-4">
+        <form x-data="recaptchaForm" @submit.prevent="submit('save', @js($editingBusinessId ? 'business_edit' : 'business_create'))" class="space-y-4">
+            <x-recaptcha-field :action="$editingBusinessId ? 'business_edit' : 'business_create'" />
             @if ($this->atBusinessLimit())
                 @php
                     $isFreePlan = SubscriptionGating::getOwnerTier(Auth::user()) === SubscriptionGating::TIER_FREE;
@@ -987,7 +995,7 @@ new class extends Component
             <div class="pt-2">
                 <button type="submit" @disabled($this->atBusinessLimit())
                         class="w-full py-3 bg-amber-600 hover:bg-amber-500 text-white font-bold rounded-xl text-sm transition shadow-lg shadow-amber-900/20 disabled:cursor-not-allowed disabled:bg-slate-300 disabled:shadow-none"
-                        wire:loading.attr="disabled" wire:target="save, image, foodPhotos"
+                        :disabled="recaptchaBusy" wire:loading.attr="disabled" wire:target="save, image, foodPhotos"
                 >
                     <span wire:loading.remove wire:target="save, image, foodPhotos">{{ $this->atBusinessLimit() ? ($isFreePlan ? 'Listing limit reached' : 'Upgrade to Pro to add another business') : ($editingBusinessId ? 'Save Changes' : 'Submit Listing') }}</span>
                     <span wire:loading wire:target="save, image, foodPhotos">{{ $editingBusinessId ? 'Saving...' : 'Submitting...' }}</span>

@@ -32,8 +32,9 @@
             <section class="mt-6 rounded-2xl border border-slate-200 bg-white p-6">
                 <h2 class="text-lg font-bold text-slate-900">Submit purchase evidence</h2>
                 <p class="mt-2 text-sm text-slate-600">Upload a receipt or booking confirmation showing the business and transaction reference. Remove payment card and other unnecessary personal details first. Evidence is private and deleted when an admin decides your request. PDF, JPEG or PNG; maximum 5 MB.</p>
-                <form method="POST" action="{{ route('reviews.verify', $business) }}" enctype="multipart/form-data" class="mt-4 space-y-4">
+                <form method="POST" action="{{ route('reviews.verify', $business) }}" enctype="multipart/form-data" class="mt-4 space-y-4" data-recaptcha-action="review_evidence">
                     @csrf
+                    <x-recaptcha-field action="review_evidence" />
                     <div>
                         <label for="transaction_reference" class="block text-sm font-semibold text-slate-700">Receipt or booking reference</label>
                         <input id="transaction_reference" name="transaction_reference" value="{{ old('transaction_reference') }}" required maxlength="120" class="mt-1 w-full rounded-xl border border-slate-300 px-3 py-2 text-sm">
@@ -56,8 +57,9 @@
                         @elseif ($verification->status === 'rejected')
                             <p class="mt-2 text-sm text-slate-600">We could not verify this evidence. You may submit another request.</p>
                         @elseif ($verification->status === 'approved')
-                            <form method="POST" action="{{ route('reviews.store', $business) }}" class="mt-4 space-y-4">
+                            <form method="POST" action="{{ route('reviews.store', $business) }}" class="mt-4 space-y-4" data-recaptcha-action="review_publish">
                                 @csrf
+                                <x-recaptcha-field action="review_publish" />
                                 <input type="hidden" name="verification_id" value="{{ $verification->id }}">
                                 <div>
                                     <label for="rating-{{ $verification->id }}" class="block text-sm font-semibold text-slate-700">Rating</label>

@@ -76,9 +76,10 @@ it('publishes section order, colors, uploads, menus, hours, and safe HTML', func
         ->set('page.primary_color', '#123456')
         ->set('page.hero_title', 'A New Hero')
         ->set('page.about', 'Our new about copy.')
+        ->set('page.gallery_lightbox', true)
         ->set('page.custom_html', '<h2>Safe heading</h2><script>alert(1)</script><a href="javascript:alert(2)" onclick="alert(3)">Bad link</a>')
         ->set('page.hours.Monday', '9:00 AM - 6:00 PM')
-        ->set('page.sections', ['hero', 'contact', 'about', 'gallery', 'hours', 'social', 'reviews', 'html'])
+        ->set('page.sections', ['hero', 'contact', 'about', 'gallery', 'videos', 'hours', 'social', 'reviews', 'html'])
         ->set('page.enabled.html', true)
         ->set('heroImage', UploadedFile::fake()->image('hero.jpg'))
         ->set('galleryUploads', [UploadedFile::fake()->image('gallery.png')])
@@ -95,6 +96,7 @@ it('publishes section order, colors, uploads, menus, hours, and safe HTML', func
     expect($page['primary_color'])->toBe('#123456')
         ->and($page['sections'][1])->toBe('contact')
         ->and($page['hours']['Monday'])->toBe('9:00 AM - 6:00 PM')
+        ->and($page['gallery_lightbox'])->toBeTrue()
         ->and($page['menus'])->toHaveCount(2)
         ->and($page['menus'][0]['name'])->toBe('brunch-menu.jpg')
         ->and($page['custom_html'])->toContain('<h2>Safe heading</h2>')
@@ -105,6 +107,40 @@ it('publishes section order, colors, uploads, menus, hours, and safe HTML', func
     Storage::disk('public')->assertExists($page['gallery']);
     Storage::disk('public')->assertExists($page['menus'][0]['path']);
     Storage::disk('public')->assertExists($page['menus'][1]['path']);
+});
+
+it('renders the custom page gallery as a lightbox when enabled', function () {
+    $business = customPageBusiness([
+        'custom_page' => [
+            'gallery' => [
+                'businesses/custom-pages/gallery/one.jpg',
+                'businesses/custom-pages/gallery/two.jpg',
+            ],
+            'gallery_lightbox' => true,
+        ],
+    ]);
+
+    $this->get(route('business.link', $business->custom_slug))
+        ->assertOk()
+        ->assertSeeHtml('data-custom-gallery-lightbox')
+        ->assertSeeHtml('data-custom-gallery-carousel')
+        ->assertSeeHtml('data-custom-gallery-trigger')
+        ->assertSeeHtml('data-custom-gallery-overlay')
+        ->assertSeeHtml('aria-label="Previous photo"')
+        ->assertSeeHtml('aria-label="Next photo"');
+});
+
+it('renders the custom page gallery as a static grid by default', function () {
+    $business = customPageBusiness([
+        'custom_page' => [
+            'gallery' => ['businesses/custom-pages/gallery/one.jpg'],
+        ],
+    ]);
+
+    $this->get(route('business.link', $business->custom_slug))
+        ->assertOk()
+        ->assertDontSeeHtml('data-custom-gallery-lightbox')
+        ->assertDontSeeHtml('data-custom-gallery-trigger');
 });
 
 it('limits each custom page to three menus', function () {
@@ -152,6 +188,26 @@ it('updates section visibility in real time', function () {
     $this->get(route('business.link', $business->custom_slug))
         ->assertOk()
         ->assertSee('Real-time HTML');
+});
+
+it('updates gallery lightbox mode in real time', function () {
+    $business = customPageBusiness([
+        'custom_page' => [
+            'gallery' => ['businesses/custom-pages/gallery/photo.jpg'],
+        ],
+    ]);
+
+    Livewire::actingAs($business->user)
+        ->test('pages::custom-page-editor', ['business' => $business])
+        ->assertSet('page.gallery_lightbox', false)
+        ->set('page.gallery_lightbox', true)
+        ->assertDispatched('custom-page-sections-updated', slug: 'custom-shop');
+
+    expect($business->fresh()->custom_page['gallery_lightbox'])->toBeTrue();
+
+    $this->get(route('business.link', $business->custom_slug))
+        ->assertOk()
+        ->assertSeeHtml('data-custom-gallery-lightbox');
 });
 
 it('persists section order immediately from drag and arrow controls', function () {
@@ -223,6 +279,35 @@ it('shows enabled contact, social, and review sections in the builder and public
         ->assertSee('Contact us')
         ->assertSee('Social links coming soon.')
         ->assertSee('Reviews coming soon');
+});
+
+it('shows business YouTube videos as a configurable custom page section', function () {
+    $business = customPageBusiness([
+        'youtube_videos' => [
+            'https://www.youtube.com/watch?v=dQw4w9WgXcQ',
+            'https://youtu.be/9bZkp7q19f0',
+        ],
+    ]);
+
+    Livewire::actingAs($business->user)
+        ->test('pages::custom-page-editor', ['business' => $business])
+        ->assertSeeHtml('data-builder-section="videos"')
+        ->assertSee('youtube-nocookie.com/embed/dQw4w9WgXcQ', false)
+        ->set('page.enabled.videos', false)
+        ->assertDispatched('custom-page-sections-updated', slug: 'custom-shop');
+
+    $this->get(route('business.link', $business->custom_slug))
+        ->assertOk()
+        ->assertDontSeeHtml('data-custom-page-videos');
+
+    Livewire::actingAs($business->user)
+        ->test('pages::custom-page-editor', ['business' => $business->fresh()])
+        ->set('page.enabled.videos', true);
+
+    $this->get(route('business.link', $business->custom_slug))
+        ->assertOk()
+        ->assertSeeHtml('data-custom-page-videos')
+        ->assertSee('youtube-nocookie.com/embed/9bZkp7q19f0', false);
 });
 
 it('sanitizes custom HTML while retaining safe links', function () {

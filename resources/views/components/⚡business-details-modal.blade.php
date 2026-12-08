@@ -94,6 +94,8 @@ new class extends Component
                         @endif
                     @endif
 
+                    <x-business-videos :business="$business" />
+
                     <ul class="space-y-2 text-sm text-slate-600">
                         <li class="flex items-start gap-2">
                             <i class="fa-solid fa-location-dot mt-1 text-amber-600"></i>

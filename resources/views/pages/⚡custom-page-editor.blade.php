@@ -53,6 +53,7 @@ class extends Component
             'page.custom_html' => ['nullable', 'string', 'max:10000'],
             'page.hours.*' => ['nullable', 'string', 'max:80'],
             'page.gallery' => ['array', 'max:8'],
+            'page.gallery_lightbox' => ['boolean'],
             'page.menus' => ['array', 'max:3'],
             'page.menus.*.name' => ['required', 'string', 'max:255'],
             'page.menus.*.path' => ['required', 'string', 'regex:#^businesses/custom-pages/menus/[A-Za-z0-9._/-]+$#'],
@@ -112,7 +113,22 @@ class extends Component
 
     public function updatedPage(mixed $value, ?string $key = null): void
     {
-        if (! is_string($key) || ! str_starts_with($key, 'enabled.')) {
+        if (! is_string($key)) {
+            return;
+        }
+
+        if ($key === 'gallery_lightbox') {
+            $this->authorizeOwner();
+
+            $customPage = is_array($this->business->custom_page) ? $this->business->custom_page : [];
+            $customPage['gallery_lightbox'] = (bool) $value;
+            $this->business->update(['custom_page' => $customPage]);
+            $this->dispatch('custom-page-sections-updated', slug: $this->business->custom_slug);
+
+            return;
+        }
+
+        if (! str_starts_with($key, 'enabled.')) {
             return;
         }
 
@@ -309,6 +325,35 @@ class extends Component
                 </section>
                 @endif
 
+                @if ($page['enabled']['videos'] ?? true)
+                <section class="rounded-2xl bg-white p-6 shadow-sm" data-builder-section="videos" style="order: {{ array_search('videos', $page['sections'], true) }}">
+                    <h2 class="font-bold text-slate-900">Videos</h2>
+                    <p class="mt-1 text-xs text-slate-500">Displays up to 3 YouTube videos saved in the business listing editor.</p>
+                    @php
+                        $videoUrls = app(\App\Services\YouTubeVideo::class)->embedUrls($business->youtube_videos);
+                    @endphp
+                    @if ($videoUrls)
+                        <div class="mt-4 grid gap-3 sm:grid-cols-3">
+                            @foreach ($videoUrls as $index => $videoUrl)
+                                <div class="overflow-hidden rounded-xl bg-slate-100" wire:key="custom-page-video-{{ $index }}">
+                                    <iframe
+                                        src="{{ $videoUrl }}"
+                                        title="{{ $business->name }} video {{ $index + 1 }}"
+                                        class="aspect-video w-full border-0"
+                                        loading="lazy"
+                                        allow="accelerometer; autoplay; clipboard-write; encrypted-media; gyroscope; picture-in-picture; web-share"
+                                        referrerpolicy="strict-origin-when-cross-origin"
+                                        allowfullscreen
+                                    ></iframe>
+                                </div>
+                            @endforeach
+                        </div>
+                    @else
+                        <p class="mt-4 rounded-xl bg-amber-50 px-4 py-3 text-sm text-amber-800">No YouTube videos are added to this listing yet. The section will be hidden on the live page until videos are saved.</p>
+                    @endif
+                </section>
+                @endif
+
                 @if ($page['enabled']['menus'] ?? true)
                 <section class="rounded-2xl bg-white p-6 shadow-sm" style="order: {{ array_search('menus', $page['sections'], true) }}">
                     <h2 class="font-bold text-slate-900">Menus</h2>
@@ -334,7 +379,17 @@ class extends Component
 
                 @if ($page['enabled']['gallery'] ?? true)
                 <section class="rounded-2xl bg-white p-6 shadow-sm" style="order: {{ array_search('gallery', $page['sections'], true) }}">
-                    <h2 class="font-bold text-slate-900">Gallery</h2>
+                    <div class="flex flex-wrap items-center justify-between gap-3">
+                        <div>
+                            <h2 class="font-bold text-slate-900">Gallery</h2>
+                            <p class="mt-1 text-xs text-slate-500">Choose how visitors view your gallery photos.</p>
+                        </div>
+                        <label class="inline-flex cursor-pointer items-center gap-2 text-sm font-semibold text-slate-700">
+                            <input type="checkbox" wire:model.live="page.gallery_lightbox" class="h-4 w-4 rounded border-slate-300 text-amber-600 focus:ring-amber-500">
+                            Enable carousel and lightbox
+                        </label>
+                    </div>
+                    @error('page.gallery_lightbox') <p class="mt-2 text-xs text-red-500">{{ $message }}</p> @enderror
                     <div class="mt-4 grid grid-cols-2 gap-3 sm:grid-cols-4">
                         @foreach ($page['gallery'] as $index => $image)
                             <div class="relative aspect-square overflow-hidden rounded-xl" wire:key="page-gallery-{{ $index }}">

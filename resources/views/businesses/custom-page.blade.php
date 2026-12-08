@@ -44,15 +44,76 @@
                     <?php if (! $page['gallery']) {
                         continue 2;
                     } ?>
-                    <section class="bg-white px-6 py-20">
+                    <section
+                        class="bg-white px-6 py-20"
+                        @if ($page['gallery_lightbox'])
+                            x-data="{ lightboxOpen: false, currentPhoto: 0, activeSlide: 0, photos: @js(array_map(fn ($photo) => asset('storage/'.$photo), $page['gallery'])) }"
+                            @keydown.escape.window="lightboxOpen = false"
+                            @keydown.left.window="if (lightboxOpen) currentPhoto = (currentPhoto - 1 + photos.length) % photos.length"
+                            @keydown.right.window="if (lightboxOpen) currentPhoto = (currentPhoto + 1) % photos.length"
+                            data-custom-gallery-lightbox
+                        @endif
+                    >
                         <div class="mx-auto max-w-7xl">
                             <h2 class="text-center font-serif text-4xl font-bold text-slate-900">Gallery</h2>
-                            <div class="mt-10 grid gap-4 sm:grid-cols-2 lg:grid-cols-3">
-                                @foreach ($page['gallery'] as $index => $photo)
-                                    <img src="{{ asset('storage/'.$photo) }}" alt="{{ $business->name }} gallery photo {{ $index + 1 }}" class="aspect-square h-full w-full rounded-2xl object-cover shadow-sm" loading="lazy">
-                                @endforeach
-                            </div>
+                            @if ($page['gallery_lightbox'])
+                                <div class="mx-auto mt-10 max-w-3xl" data-custom-gallery-carousel>
+                                    <div class="relative mx-auto aspect-[4/3] max-h-[28rem] max-w-2xl overflow-hidden rounded-2xl bg-slate-100 shadow-sm">
+                                        @foreach ($page['gallery'] as $index => $photo)
+                                            <button
+                                                type="button"
+                                                x-show="activeSlide === {{ $index }}"
+                                                x-transition.opacity
+                                                @click="lightboxOpen = true; currentPhoto = {{ $index }}"
+                                                class="absolute inset-0 h-full w-full"
+                                                aria-label="Open {{ $business->name }} gallery photo {{ $index + 1 }}"
+                                                data-custom-gallery-trigger
+                                            >
+                                                <img src="{{ asset('storage/'.$photo) }}" alt="{{ $business->name }} gallery photo {{ $index + 1 }}" class="h-full w-full object-contain" loading="lazy">
+                                            </button>
+                                        @endforeach
+                                        <button type="button" @click="activeSlide = (activeSlide - 1 + photos.length) % photos.length" class="absolute left-3 top-1/2 flex h-10 w-10 -translate-y-1/2 items-center justify-center rounded-full bg-slate-950/70 text-white shadow transition hover:bg-slate-950" aria-label="Previous gallery photo">
+                                            <i class="fa-solid fa-chevron-left"></i>
+                                        </button>
+                                        <button type="button" @click="activeSlide = (activeSlide + 1) % photos.length" class="absolute right-3 top-1/2 flex h-10 w-10 -translate-y-1/2 items-center justify-center rounded-full bg-slate-950/70 text-white shadow transition hover:bg-slate-950" aria-label="Next gallery photo">
+                                            <i class="fa-solid fa-chevron-right"></i>
+                                        </button>
+                                        <span class="absolute bottom-3 left-1/2 -translate-x-1/2 rounded-full bg-slate-950/70 px-3 py-1 text-xs font-bold text-white" x-text="`${activeSlide + 1} / ${photos.length}`"></span>
+                                    </div>
+                                </div>
+                            @else
+                                <div class="mx-auto mt-10 grid max-w-5xl gap-4 sm:grid-cols-2 lg:grid-cols-3">
+                                    @foreach ($page['gallery'] as $index => $photo)
+                                        <img src="{{ asset('storage/'.$photo) }}" alt="{{ $business->name }} gallery photo {{ $index + 1 }}" class="aspect-[4/3] h-full max-h-64 w-full rounded-xl object-cover shadow-sm" loading="lazy">
+                                    @endforeach
+                                </div>
+                            @endif
                         </div>
+                        @if ($page['gallery_lightbox'])
+                            <div
+                                x-cloak
+                                x-show="lightboxOpen"
+                                x-transition.opacity
+                                @click.self="lightboxOpen = false"
+                                class="fixed inset-0 z-50 flex items-center justify-center bg-slate-950/95 p-4 sm:p-10"
+                                role="dialog"
+                                aria-modal="true"
+                                aria-label="{{ $business->name }} photo gallery"
+                                data-custom-gallery-overlay
+                            >
+                                <button type="button" @click="lightboxOpen = false" class="absolute right-4 top-4 flex h-11 w-11 items-center justify-center rounded-full bg-white/10 text-2xl text-white transition hover:bg-white/20" aria-label="Close photo gallery">
+                                    <i class="fa-solid fa-xmark"></i>
+                                </button>
+                                <button type="button" @click.stop="currentPhoto = (currentPhoto - 1 + photos.length) % photos.length" class="absolute left-3 top-1/2 flex h-11 w-11 -translate-y-1/2 items-center justify-center rounded-full bg-white/10 text-white transition hover:bg-white/20 sm:left-6" aria-label="Previous photo">
+                                    <i class="fa-solid fa-chevron-left"></i>
+                                </button>
+                                <img :src="photos[currentPhoto]" :alt="`{{ $business->name }} gallery photo ${currentPhoto + 1}`" class="max-h-[70vh] max-w-[min(75vw,70rem)] rounded-xl object-contain shadow-2xl">
+                                <button type="button" @click.stop="currentPhoto = (currentPhoto + 1) % photos.length" class="absolute right-3 top-1/2 flex h-11 w-11 -translate-y-1/2 items-center justify-center rounded-full bg-white/10 text-white transition hover:bg-white/20 sm:right-6" aria-label="Next photo">
+                                    <i class="fa-solid fa-chevron-right"></i>
+                                </button>
+                                <p class="absolute bottom-5 text-sm font-bold text-white/80" x-text="`${currentPhoto + 1} / ${photos.length}`"></p>
+                            </div>
+                        @endif
                     </section>
                     @break
 
@@ -66,6 +127,33 @@
                                 <a class="sm:col-span-2" href="https://www.google.com/maps/search/?api=1&query={{ rawurlencode(collect([$business->streetAddress(), $business->location, $business->zip])->filter()->implode(', ')) }}" target="_blank" rel="noopener noreferrer">
                                     <i class="fa-solid fa-location-dot mr-2"></i>{{ collect([$business->streetAddress(), $business->location, $business->zip])->filter()->implode(', ') }}
                                 </a>
+                            </div>
+                        </div>
+                    </section>
+                    @break
+
+                @case('videos')
+                    <?php $videoUrls = app(\App\Services\YouTubeVideo::class)->embedUrls($business->youtube_videos); ?>
+                    <?php if (! $videoUrls) {
+                        continue 2;
+                    } ?>
+                    <section class="bg-slate-50 px-6 py-20" data-custom-page-videos>
+                        <div class="mx-auto max-w-5xl">
+                            <h2 class="text-center font-serif text-4xl font-bold">Videos</h2>
+                            <div class="mt-10 grid gap-5 {{ count($videoUrls) > 1 ? 'sm:grid-cols-2' : 'mx-auto max-w-3xl' }}">
+                                @foreach ($videoUrls as $index => $videoUrl)
+                                    <div class="{{ count($videoUrls) === 3 && $index === 2 ? 'sm:col-span-2 sm:mx-auto sm:w-full sm:max-w-2xl' : '' }}">
+                                        <iframe
+                                            src="{{ $videoUrl }}"
+                                            title="{{ $business->name }} video {{ $index + 1 }}"
+                                            class="aspect-video w-full rounded-xl border border-slate-200 bg-slate-950 shadow-sm"
+                                            loading="lazy"
+                                            allow="accelerometer; autoplay; clipboard-write; encrypted-media; gyroscope; picture-in-picture; web-share"
+                                            referrerpolicy="strict-origin-when-cross-origin"
+                                            allowfullscreen
+                                        ></iframe>
+                                    </div>
+                                @endforeach
                             </div>
                         </div>
                     </section>

@@ -19,6 +19,7 @@ class CustomPageContent
             'hero_button' => 'Visit website',
             'about' => app(BusinessDescription::class)->plainText($business),
             'gallery' => $business->availableFoodPhotos(),
+            'gallery_lightbox' => false,
             'menus' => [],
             'hours' => [
                 'Monday' => '',
@@ -31,12 +32,13 @@ class CustomPageContent
             ],
             'custom_html' => '',
             'sections' => [
-                'hero', 'about', 'gallery', 'menus', 'contact', 'hours', 'social', 'reviews', 'html',
+                'hero', 'about', 'gallery', 'videos', 'menus', 'contact', 'hours', 'social', 'reviews', 'html',
             ],
             'enabled' => [
                 'hero' => true,
                 'about' => true,
                 'gallery' => true,
+                'videos' => true,
                 'menus' => true,
                 'contact' => true,
                 'hours' => true,
@@ -53,7 +55,7 @@ class CustomPageContent
         $defaults = $this->defaults($business);
         $saved = is_array($business->custom_page) ? $business->custom_page : [];
         $content = array_replace_recursive($defaults, $saved);
-        $allowedSections = ['hero', 'about', 'gallery', 'menus', 'contact', 'hours', 'social', 'reviews', 'html'];
+        $allowedSections = ['hero', 'about', 'gallery', 'videos', 'menus', 'contact', 'hours', 'social', 'reviews', 'html'];
         $savedSections = array_values(array_unique(array_intersect(
             $content['sections'] ?? [],
             $allowedSections

@@ -1,6 +1,7 @@
 <?php
 
 use App\Models\Business;
+use App\Rules\YouTubeUrl;
 use App\Services\BusinessDescription;
 use App\Services\Geocoder;
 use App\Services\QrCodeGenerator;
@@ -59,6 +60,9 @@ new class extends Component
     /** @var list<string> */
     public array $existingFoodPhotos = [];
 
+    /** @var list<string> */
+    public array $youtubeVideos = ['', '', ''];
+
     public string $description = '';
 
     public ?float $latitude = null;
@@ -95,6 +99,8 @@ new class extends Component
             'image' => ['nullable', 'image', 'mimes:jpg,jpeg,png,webp', 'max:2048'],
             'foodPhotos' => ['array', 'max:6'],
             'foodPhotos.*' => ['image', 'mimes:jpg,jpeg,png,webp', 'max:4096'],
+            'youtubeVideos' => ['array', 'max:3'],
+            'youtubeVideos.*' => ['nullable', 'string', 'max:500', new YouTubeUrl(app(\App\Services\YouTubeVideo::class))],
             'description' => ['required', 'string', 'max:2000'],
         ];
     }
@@ -124,6 +130,14 @@ new class extends Component
         $this->phone = $this->formattedPhone($this->phone);
         $data = $this->validate();
         unset($data['foodPhotos']);
+        $data['youtube_videos'] = collect($data['youtubeVideos'])
+            ->map(fn (string $url): string => trim($url))
+            ->filter()
+            ->unique()
+            ->take(3)
+            ->values()
+            ->all();
+        unset($data['youtubeVideos']);
 
         if ($this->canEditFoodPhotos()
             && count($this->existingFoodPhotos) + count($this->foodPhotos) > 6) {
@@ -303,6 +317,10 @@ new class extends Component
         $this->image = null;
         $this->foodPhotos = [];
         $this->existingFoodPhotos = $business->food_photos ?? [];
+        $this->youtubeVideos = [
+            ...array_slice($business->youtube_videos ?? [], 0, 3),
+            ...array_fill(0, max(0, 3 - count($business->youtube_videos ?? [])), ''),
+        ];
         $this->description = $business->has_rich_description && ! SubscriptionGating::canAccessDescription($business)
             ? app(BusinessDescription::class)->plainText($business)
             : $business->description;
@@ -352,6 +370,7 @@ new class extends Component
     private function resetForm(): void
     {
         $this->reset(['name', 'city', 'state', 'address', 'addressUnit', 'zip', 'phone', 'website', 'facebookUrl', 'instagramUrl', 'xUrl', 'tiktokUrl', 'customSlug', 'tags', 'freeParking', 'insuranceTypes', 'image', 'foodPhotos', 'existingFoodPhotos', 'description', 'latitude', 'longitude', 'editingBusinessId']);
+        $this->youtubeVideos = ['', '', ''];
         $this->category = 'Dining & Food';
         $this->resetValidation();
     }
@@ -873,6 +892,28 @@ new class extends Component
                         @endif
                     </div>
                 @endif
+            </div>
+
+            <div data-youtube-videos-field>
+                <label class="block text-xs font-semibold text-slate-700 mb-1">YouTube Videos (optional)</label>
+                <p class="mb-3 text-xs text-slate-500">Add up to 3 YouTube video URLs. Watch, Shorts, live, and share links are supported.</p>
+                <div class="space-y-2.5">
+                    @for ($index = 0; $index < 3; $index++)
+                        <div>
+                            <label for="youtube-video-{{ $index }}" class="mb-1 block text-xs text-slate-600">Video {{ $index + 1 }}</label>
+                            <input
+                                id="youtube-video-{{ $index }}"
+                                type="url"
+                                wire:model.blur="youtubeVideos.{{ $index }}"
+                                placeholder="https://www.youtube.com/watch?v=..."
+                                maxlength="500"
+                                class="w-full rounded-xl border border-slate-200 px-3.5 py-2.5 text-sm focus:outline-none focus:ring-2 focus:ring-amber-500"
+                            >
+                            @error('youtubeVideos.'.$index) <p class="mt-1 text-xs text-red-500">{{ $message }}</p> @enderror
+                        </div>
+                    @endfor
+                </div>
+                @error('youtubeVideos') <p class="mt-1 text-xs text-red-500">{{ $message }}</p> @enderror
             </div>
 
             <div x-data x-show="$wire.category === 'Dining & Food'" data-food-photos-field>

@@ -25,6 +25,8 @@
                 <p class="mt-3 whitespace-pre-line text-slate-600">{{ app(\App\Services\BusinessDescription::class)->plainText($business) }}</p>
             @endif
 
+            <x-business-videos :business="$business" />
+
             <h2 class="mt-8 text-xl font-bold text-slate-900">Location &amp; contact</h2>
             <address class="mt-3 not-italic text-slate-600">
                 {{ collect([$business->streetAddress(), $business->location, $business->zip])->filter()->implode(', ') }}

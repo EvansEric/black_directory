@@ -1,4 +1,4 @@
-@component('layouts.app', ['title' => $page['hero_title'].' | '.$business->name])
+@component('layouts.app', ['title' => $page['hero_title'].' | '.$business->name, 'business' => $business])
     <main class="min-h-screen" style="background-color: {{ $page['background_color'] }}; color: {{ $page['text_color'] }};" data-custom-business-page data-custom-page-slug="{{ $business->custom_slug }}">
         @foreach ($page['sections'] as $section)
             @continue(! ($page['enabled'][$section] ?? true))

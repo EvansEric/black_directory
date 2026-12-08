@@ -16,6 +16,7 @@ class ReviewController extends Controller
     public function index(Business $business): View
     {
         abort_unless($business->is_verified, 404);
+        $business->load('user');
 
         return view('reviews.index', [
             'business' => $business,

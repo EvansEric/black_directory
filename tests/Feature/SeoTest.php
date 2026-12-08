@@ -110,6 +110,35 @@ it('includes suite details in the structured business address', function () {
     expect($schema['address']['streetAddress'])->toBe('12 Main St, Suite 200');
 });
 
+it('indexes Pro custom pages as the primary business landing page', function () {
+    $business = seoBusiness([
+        'custom_slug' => 'neighborhood-coffee',
+        'custom_page' => [
+            'hero_title' => 'Fresh Coffee in Atlanta',
+            'hero_subtitle' => 'Local coffee, roasted with care.',
+        ],
+        'subscription_tier' => 'pro',
+        'subscription_status' => 'active',
+        'subscription_ends_at' => now()->addMonth(),
+    ]);
+
+    $customUrl = route('business.link', $business->custom_slug);
+
+    $this->get($customUrl)
+        ->assertOk()
+        ->assertSee('<title>Fresh Coffee in Atlanta | '.$business->name.'</title>', false)
+        ->assertSee('<link rel="canonical" href="'.$customUrl.'">', false)
+        ->assertSee('content="index, follow, max-image-preview:large"', false)
+        ->assertSee('application/ld+json');
+
+    $this->get(route('businesses.show', $business))
+        ->assertOk()
+        ->assertSee('<link rel="canonical" href="'.$customUrl.'">', false);
+
+    $sitemap = simplexml_load_string($this->get(route('sitemap.businesses', 1))->assertOk()->getContent());
+    expect((string) $sitemap->url->loc)->toBe($customUrl);
+});
+
 it('does not publish unverified profiles even to their owners', function () {
     $business = seoBusiness(['is_verified' => false]);
 
@@ -147,7 +176,9 @@ it('serves valid discoverable sitemaps containing only public verified listings'
 
     $this->get('/robots.txt')->assertOk()
         ->assertHeader('Content-Type', 'text/plain; charset=UTF-8')
-        ->assertSee('Sitemap: '.route('sitemap.index'));
+        ->assertSee('Sitemap: '.route('sitemap.index'))
+        ->assertSee('Disallow: /admin/')
+        ->assertSee('Disallow: /businesses/*/custom-page/edit');
 
     $response = $this->get(route('sitemap.index'))->assertOk()
         ->assertHeader('Content-Type', 'application/xml; charset=UTF-8');

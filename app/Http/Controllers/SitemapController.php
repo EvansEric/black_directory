@@ -44,13 +44,23 @@ class SitemapController extends Controller
     {
         abort_if($page < 1, 404);
 
-        $businesses = Business::query()->where('is_verified', true)->orderBy('id')
-            ->forPage($page, self::PAGE_SIZE)->get(['id', 'updated_at']);
+        $businesses = Business::query()->where('is_verified', true)->with('user')->orderBy('id')
+            ->forPage($page, self::PAGE_SIZE)
+            ->get([
+                'id',
+                'user_id',
+                'is_verified',
+                'custom_slug',
+                'subscription_tier',
+                'subscription_status',
+                'subscription_ends_at',
+                'updated_at',
+            ]);
 
         abort_if($businesses->isEmpty(), 404);
 
         $entries = $businesses->map(fn (Business $business): array => [
-            'loc' => route('businesses.show', $business),
+            'loc' => $this->primaryBusinessUrl($business),
             'lastmod' => $business->updated_at?->toAtomString(),
         ]);
 
@@ -62,7 +72,33 @@ class SitemapController extends Controller
 
     public function robots(): Response
     {
-        return response("User-agent: *\nAllow: /\n\nSitemap: ".route('sitemap.index')."\n")
+        $disallow = [
+            '/admin/',
+            '/profile',
+            '/settings',
+            '/two-factor-challenge',
+            '/subscriptions/',
+            '/email/',
+            '/reset-password/',
+            '/auth/',
+            '/places/',
+            '/api/',
+            '/businesses/*/custom-page/edit',
+            '/businesses/*/reviews/create',
+        ];
+
+        $rules = collect($disallow)->map(fn (string $path): string => "Disallow: {$path}")->implode("\n");
+
+        return response("User-agent: *\nAllow: /\n{$rules}\n\nSitemap: ".route('sitemap.index')."\n")
             ->header('Content-Type', 'text/plain; charset=UTF-8');
+    }
+
+    private function primaryBusinessUrl(Business $business): string
+    {
+        if ($business->custom_slug && $business->canAccessCustomPage()) {
+            return route('business.link', $business->custom_slug);
+        }
+
+        return route('businesses.show', $business);
     }
 }

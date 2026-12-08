@@ -13,11 +13,13 @@
     </script>
     <meta charset="UTF-8">
     <meta name="viewport" content="width=device-width, initial-scale=1.0">
-    <x-seo :title="$title ?? null" />
+    <x-seo :title="$title ?? null" :business="$business ?? null" />
 
     <link rel="stylesheet" href="{{ asset('vendor/fontawesome/css/all.min.css') }}">
 
     <link rel="icon" href="{{ asset('images/favicon.ico') }}" sizes="32x32">
+    <meta name="theme-color" content="#0f172a">
+    <meta name="format-detection" content="telephone=no">
 
     @vite(['resources/css/app.css', 'resources/js/app.js'])
     @livewireStyles

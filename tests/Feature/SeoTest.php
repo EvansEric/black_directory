@@ -42,7 +42,20 @@ it('renders unique searchable metadata and social previews for public pages', fu
 
         expect(array_column(seoGraph($response->getContent()), '@type'))
             ->toContain('WebSite', 'Organization');
+
+        $website = collect(seoGraph($response->getContent()))->firstWhere('@type', 'WebSite');
+        expect($website['description'])->toContain('Black-owned business directory');
     }
+});
+
+it('identifies the app as a Black-owned business directory', function () {
+    $this->get(route('home'))
+        ->assertOk()
+        ->assertSee('Black-Owned Business Directory | Noir Directory')
+        ->assertSee(
+            'Noir Directory is a Black-owned business directory helping you discover and support local',
+            false
+        );
 });
 
 it('canonicalizes tracking URLs and keeps real pagination independently indexable', function () {

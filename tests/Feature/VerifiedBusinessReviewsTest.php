@@ -25,6 +25,7 @@ function reviewBusiness(?User $owner = null): Business
 it('links admins to review verification', function () {
     Livewire::actingAs(User::factory()->create(['is_admin' => true]))
         ->test('pages::admin-dashboard')
+        ->assertSeeHtml('data-admin-menu')
         ->assertSee('Review Verification')
         ->assertSee(route('admin.review-verifications.index'), false);
 });
@@ -133,7 +134,11 @@ it('verifies evidence privately then publishes exactly one review per approved t
         ->assertSee('content="noindex, follow"', false);
 
     $this->actingAs($admin)->get(route('admin.review-verifications.index'))
-        ->assertOk()->assertSee('ORDER-123')->assertSee($customer->email)
+        ->assertOk()
+        ->assertSeeHtml('data-admin-menu')
+        ->assertSee('Admin Menu')
+        ->assertSee('ORDER-123')
+        ->assertSee($customer->email)
         ->assertSee('content="noindex, follow"', false);
     $response = $this->get(route('admin.review-verifications.evidence', $verification))
         ->assertOk()->assertHeader('Content-Type', 'image/png')

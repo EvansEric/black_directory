@@ -11,6 +11,7 @@ use Illuminate\Support\Facades\Hash;
 use Livewire\Attributes\Layout;
 use Livewire\Attributes\Title;
 use Livewire\Attributes\Computed;
+use Livewire\Attributes\Url;
 use Livewire\Component;
 use Livewire\WithPagination;
 
@@ -21,6 +22,7 @@ class extends Component
 {
     use WithPagination;
 
+    #[Url]
     public string $section = 'analytics';
     public string $timeFilter = 'day';
     public string $businessStatus = 'pending';
@@ -342,37 +344,7 @@ class extends Component
     <livewire:navigation />
 
     <div class="flex gap-0">
-        {{-- Sidebar --}}
-        <aside class="hidden w-64 border-r border-slate-200 bg-white lg:block">
-            <nav class="space-y-2 p-6">
-                <p class="mb-4 text-xs font-bold uppercase tracking-wider text-slate-400">Admin Menu</p>
-
-                <button
-                    wire:click="setSection('analytics')"
-                    class="w-full rounded-xl px-4 py-2.5 text-left text-sm font-medium transition {{ $section === 'analytics' ? 'bg-amber-100 text-amber-900' : 'text-slate-700 hover:bg-slate-100' }}"
-                >
-                    <i class="fa-solid fa-chart-line mr-2"></i> Analytics
-                </button>
-
-                <button
-                    wire:click="setSection('businesses')"
-                    class="w-full whitespace-nowrap rounded-xl px-4 py-2.5 text-left text-sm font-medium transition {{ $section === 'businesses' ? 'bg-amber-100 text-amber-900' : 'text-slate-700 hover:bg-slate-100' }}"
-                >
-                    <i class="fa-solid fa-shield-halved mr-2"></i> Business Verification
-                </button>
-
-                <a href="{{ route('admin.review-verifications.index') }}" class="block w-full rounded-xl px-4 py-2.5 text-left text-sm font-medium text-slate-700 hover:bg-slate-100">
-                    <i class="fa-solid fa-star mr-2"></i> Review Verification
-                </a>
-
-                <button
-                    wire:click="setSection('user-management')"
-                    class="w-full rounded-xl px-4 py-2.5 text-left text-sm font-medium transition {{ $section === 'user-management' ? 'bg-amber-100 text-amber-900' : 'text-slate-700 hover:bg-slate-100' }}"
-                >
-                    <i class="fa-solid fa-users-gear mr-2"></i> User Management
-                </button>
-            </nav>
-        </aside>
+        <x-admin-menu :section="$section" :livewire="true" />
 
         {{-- Main Content --}}
         <main class="flex-1 px-4 py-10 sm:px-6 lg:px-8">

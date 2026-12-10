@@ -4,7 +4,7 @@ use App\Models\Business;
 use App\Models\User;
 use App\Services\SubscriptionGating;
 
-it('admin users bypass tier restrictions for canAccessLogo', function () {
+it('allows free business images for both admins and other users', function () {
     $nonAdmin = User::factory()->create(['is_admin' => false]);
     $admin = User::factory()->create(['is_admin' => true]);
 
@@ -25,7 +25,7 @@ it('admin users bypass tier restrictions for canAccessLogo', function () {
         'subscription_tier' => SubscriptionGating::TIER_FREE,
     ]);
 
-    expect($freeBusiness->canAccessLogo())->toBeFalse();
+    expect($freeBusiness->canAccessLogo())->toBeTrue();
     expect($adminBusiness->canAccessLogo())->toBeTrue();
 });
 

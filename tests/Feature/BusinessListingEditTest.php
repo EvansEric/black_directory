@@ -3,6 +3,8 @@
 use App\Models\Business;
 use App\Models\User;
 use App\Services\Geocoder;
+use Illuminate\Http\UploadedFile;
+use Illuminate\Support\Facades\Storage;
 use Livewire\Livewire;
 
 function businessFor(User $user, array $attributes = []): Business
@@ -26,6 +28,58 @@ function businessFor(User $user, array $attributes = []): Business
         ...$attributes,
     ]);
 }
+
+it('allows free listings to upload, display, and replace a business image', function () {
+    Storage::fake('public');
+    $owner = User::factory()->create();
+
+    Livewire::actingAs($owner)->test('add-business-modal')
+        ->assertSeeHtml('wire:model="image"')
+        ->set('name', 'Free Image Shop')
+        ->set('city', 'Atlanta')
+        ->set('state', 'GA')
+        ->set('address', '123 Main St')
+        ->set('zip', '30303')
+        ->set('description', 'A local shop.')
+        ->set('image', UploadedFile::fake()->image('first.jpg'))
+        ->call('save')
+        ->assertHasNoErrors();
+
+    $business = $owner->businesses()->firstOrFail();
+    $firstImage = $business->image;
+    expect($business->subscription_tier)->toBe('free')
+        ->and($firstImage)->not->toBeNull();
+    Storage::disk('public')->assertExists($firstImage);
+
+    $business->update(['is_verified' => true]);
+    Livewire::test('business-list')->assertSee('storage/'.$firstImage, false);
+
+    Livewire::actingAs($owner)->test('add-business-modal')
+        ->call('editBusiness', $business->id)
+        ->assertSeeHtml('wire:model="image"')
+        ->set('image', UploadedFile::fake()->image('replacement.png'))
+        ->call('save')
+        ->assertHasNoErrors();
+
+    $replacement = $business->fresh()->image;
+    expect($replacement)->not->toBe($firstImage);
+    Storage::disk('public')->assertExists($replacement);
+    Storage::disk('public')->assertMissing($firstImage);
+    Livewire::test('business-list')->assertSee('storage/'.$replacement, false);
+});
+
+it('validates images uploaded to free listings', function () {
+    $owner = User::factory()->create();
+    $business = businessFor($owner);
+
+    Livewire::actingAs($owner)->test('add-business-modal')
+        ->call('editBusiness', $business->id)
+        ->set('image', UploadedFile::fake()->createWithContent('invalid.txt', 'not an image'))
+        ->call('save')
+        ->assertHasErrors(['image']);
+
+    expect($business->fresh()->image)->toBe('businesses/original.webp');
+});
 
 it('allows a business owner to edit their listing', function () {
     $owner = User::factory()->create();

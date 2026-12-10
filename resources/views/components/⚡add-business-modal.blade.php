@@ -188,7 +188,7 @@ new class extends Component
             ? Business::query()->findOrFail($this->editingBusinessId)
             : null;
 
-        // Custom link and logo upload are Standard-tier features; strip them for free listings.
+        // Custom links are a Standard-tier feature.
         if (! $this->canEditWebsite()) {
             $data['website'] = $existingBusiness?->website;
             $data['custom_slug'] = $existingBusiness?->custom_slug;
@@ -201,10 +201,6 @@ new class extends Component
         }
 
         $data = [...$data, ...$this->coordinatesFor($data, $existingBusiness)];
-
-        if (! $this->canEditLogo()) {
-            $this->image = null;
-        }
 
         if (! $this->canEditFoodPhotos()) {
             $this->foodPhotos = [];
@@ -514,21 +510,6 @@ new class extends Component
         return $business
             ? SubscriptionGating::canPurchasePaidPlan($user, $business)
             : SubscriptionGating::canPurchasePaidPlan($user);
-    }
-
-    public function canEditLogo(): bool
-    {
-        $user = Auth::user();
-
-        if ($user?->is_admin) {
-            return true;
-        }
-
-        $business = $this->currentBusiness();
-
-        return $business
-            ? SubscriptionGating::canAccessLogo($business)
-            : false;
     }
 
     public function canEditFoodPhotos(): bool
@@ -884,22 +865,13 @@ new class extends Component
 
             <div>
                 <label class="block text-xs font-semibold text-slate-700 mb-1">Business Image</label>
-                @if ($this->canEditLogo())
-                    <input type="file" wire:model="image" accept="image/*"
-                           class="w-full px-3.5 py-2 rounded-xl border border-slate-200 text-sm file:mr-4 file:font-semibold file:bg-amber-50 file:text-amber-700 hover:file:bg-amber-100 focus:outline-none">
-                    <div wire:loading wire:target="image" class="text-xs text-amber-600 mt-1">Uploading preview...</div>
-                    @if ($editingBusinessId)
-                        <p class="text-xs text-slate-500 mt-1">Choose a new image only to replace the current one.</p>
-                    @endif
-                    @error('image') <p class="text-red-500 text-xs mt-1">{{ $message }}</p> @enderror
-                @else
-                    <div class="flex items-center justify-between gap-3 px-3.5 py-2.5 rounded-xl border border-dashed border-slate-300 bg-slate-50 text-xs text-slate-500">
-                        <span class="flex items-center gap-1.5"><i class="fa-solid fa-lock text-slate-400"></i> Logo upload is a Standard-tier feature</span>
-                        @if ($this->canAccessPaidPlans())
-                            <button type="button" x-data @click="$dispatch('open-subscription-modal', { tier: 'standard', businessId: {{ $editingBusinessId ?? 'null' }} })" class="font-bold text-amber-600 hover:text-amber-500">Upgrade</button>
-                        @endif
-                    </div>
+                <input type="file" wire:model="image" accept="image/*"
+                       class="w-full px-3.5 py-2 rounded-xl border border-slate-200 text-sm file:mr-4 file:font-semibold file:bg-amber-50 file:text-amber-700 hover:file:bg-amber-100 focus:outline-none">
+                <div wire:loading wire:target="image" class="text-xs text-amber-600 mt-1">Uploading preview...</div>
+                @if ($editingBusinessId)
+                    <p class="text-xs text-slate-500 mt-1">Choose a new image only to replace the current one.</p>
                 @endif
+                @error('image') <p class="text-red-500 text-xs mt-1">{{ $message }}</p> @enderror
             </div>
 
             <div data-youtube-videos-field>

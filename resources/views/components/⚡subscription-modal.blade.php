@@ -359,6 +359,7 @@ new class extends Component
                         <li class="flex items-center gap-2"><i class="fa-solid fa-check text-amber-500 text-xs"></i><span>1 Business Listing</span></li>
                         <li class="flex items-center gap-2"><i class="fa-solid fa-check text-amber-500 text-xs"></i><span>Business Profile & Directory Placement</span></li>
                         <li class="flex items-center gap-2"><i class="fa-solid fa-check text-amber-500 text-xs"></i><span>Business Contact Information</span></li>
+                        <li class="flex items-center gap-2"><i class="fa-solid fa-check text-amber-500 text-xs"></i><span>Logo & Business Image</span></li>
                     </ul>
                 </div>
             </div>

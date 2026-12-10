@@ -21,7 +21,7 @@ class extends Component
             'description' => 'Get your business listed in the directory at no cost.',
             'monthly' => '0.00',
             'annual' => null,
-            'features' => ['1 Business Listing', 'Business Profile & Directory Placement', 'Business Contact Information'],
+            'features' => ['1 Business Listing', 'Business Profile & Directory Placement', 'Business Contact Information', 'Logo & Business Image'],
         ],
         [
             'key' => 'standard',

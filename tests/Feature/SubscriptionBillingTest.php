@@ -81,7 +81,7 @@ test('feature gating correctly permits or gates features based on active tier', 
     ]);
 
     // Free Tier Gating Checks
-    expect(canAccessLogo($freeBusiness))->toBeFalse();
+    expect(canAccessLogo($freeBusiness))->toBeTrue();
     expect(canAccessCustomUrl($freeBusiness))->toBeFalse();
 
     // Standard Tier Gating Checks
@@ -113,6 +113,7 @@ test('subscription checkout and cancellation routes work', function () {
     $this->getJson('/subscriptions/pricing')
         ->assertOk()
         ->assertJsonPath('tiers.free.monthly_price', 0)
+        ->assertJsonPath('tiers.free.features.3', 'Logo & Business Image')
         ->assertJsonPath('tiers.standard.monthly_price', 4.99)
         ->assertJsonPath('tiers.standard.annual_price', 47.90)
         ->assertJsonPath('tiers.pro.monthly_price', 9.99)

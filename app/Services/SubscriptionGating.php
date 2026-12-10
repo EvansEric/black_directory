@@ -27,7 +27,7 @@ class SubscriptionGating
             'name' => 'Free',
             'monthly_price' => 0,
             'annual_price' => 0,
-            'features' => ['1 Business Listing', 'Business Profile & Directory Placement', 'Business Contact Information'],
+            'features' => ['1 Business Listing', 'Business Profile & Directory Placement', 'Business Contact Information', 'Logo & Business Image'],
             'priority' => 0,
         ],
         self::TIER_STANDARD => [
@@ -110,7 +110,7 @@ class SubscriptionGating
      */
     public static function canAccessLogo(?Business $listing): bool
     {
-        return self::hasStandardFeatures($listing);
+        return $listing !== null;
     }
 
     /**

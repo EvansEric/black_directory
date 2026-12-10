@@ -153,7 +153,7 @@ it('keeps paid features unavailable on a first unverified listing', function (st
     $business = $user->businesses()->firstOrFail();
     expect($business->has_rich_description)->toBeFalse()
         ->and($business->website)->toBeNull()
-        ->and($business->image)->toBeNull()
+        ->and($business->image)->not->toBeNull()
         ->and($business->subscription_tier)->toBe('free');
 })->with(['standard', 'pro']);
 
@@ -176,16 +176,16 @@ it('gives additional Pro listings Standard features only after verification', fu
     $second = $primary->user->businesses()->where('name', 'Second Shop')->firstOrFail();
     expect($second->subscription_tier)->toBe('free')
         ->and($second->has_rich_description)->toBeFalse()
-        ->and($second->canAccessLogo())->toBeFalse()
+        ->and($second->canAccessLogo())->toBeTrue()
         ->and($second->canAccessCustomUrl())->toBeFalse()
         ->and($second->canAccessDescription())->toBeFalse()
-        ->and($second->image)->toBeNull()
+        ->and($second->image)->not->toBeNull()
         ->and($second->website)->toBeNull();
 
     Livewire::actingAs($primary->user)->test('add-business-modal')
         ->call('editBusiness', $second->id)
         ->assertDontSee('Description formatting')
-        ->assertDontSeeHtml('wire:model="image"')
+        ->assertSeeHtml('wire:model="image"')
         ->assertDontSeeHtml('wire:model.blur="website"');
 
     $second->update(['is_verified' => true]);
@@ -198,7 +198,7 @@ it('gives additional Pro listings Standard features only after verification', fu
 
     $primary->update(['subscription_status' => 'canceled', 'subscription_ends_at' => now()->subDay()]);
     $second = $second->fresh();
-    expect($second->canAccessLogo())->toBeFalse()
+    expect($second->canAccessLogo())->toBeTrue()
         ->and($second->canAccessCustomUrl())->toBeFalse()
         ->and($second->canAccessDescription())->toBeFalse();
 });

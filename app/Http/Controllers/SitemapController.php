@@ -12,7 +12,7 @@ class SitemapController extends Controller
     public function index(): Response
     {
         $entries = [['loc' => route('sitemap.pages')]];
-        $pages = (int) ceil(Business::query()->where('is_verified', true)->count() / self::PAGE_SIZE);
+        $pages = (int) ceil(Business::query()->where(fn ($query) => $query->where('is_verified', true)->orWhere('is_claimed', false))->count() / self::PAGE_SIZE);
 
         for ($page = 1; $page <= $pages; $page++) {
             $entries[] = ['loc' => route('sitemap.businesses', $page)];
@@ -33,6 +33,9 @@ class SitemapController extends Controller
         foreach (array_keys($pages) as $name) {
             $entries[] = ['loc' => route($name)];
         }
+        foreach (array_keys(config('collections')) as $slug) {
+            $entries[] = ['loc' => route('collections.show', $slug)];
+        }
 
         return response()->view('seo.sitemap', [
             'index' => false,
@@ -44,10 +47,12 @@ class SitemapController extends Controller
     {
         abort_if($page < 1, 404);
 
-        $businesses = Business::query()->where('is_verified', true)->with('user')->orderBy('id')
+        $businesses = Business::query()->where(fn ($query) => $query->where('is_verified', true)->orWhere('is_claimed', false))->with('user')->orderBy('id')
             ->forPage($page, self::PAGE_SIZE)
             ->get([
                 'id',
+                'slug',
+                'is_claimed',
                 'user_id',
                 'is_verified',
                 'custom_slug',
@@ -85,6 +90,7 @@ class SitemapController extends Controller
             '/api/',
             '/businesses/*/custom-page/edit',
             '/businesses/*/reviews/create',
+            '/businesses/*/claim',
         ];
 
         $rules = collect($disallow)->map(fn (string $path): string => "Disallow: {$path}")->implode("\n");
@@ -95,7 +101,7 @@ class SitemapController extends Controller
 
     private function primaryBusinessUrl(Business $business): string
     {
-        if ($business->custom_slug && $business->canAccessCustomPage()) {
+        if ($business->is_verified && $business->custom_slug && $business->canAccessCustomPage()) {
             return route('business.link', $business->custom_slug);
         }
 

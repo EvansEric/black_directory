@@ -1,11 +1,15 @@
 <?php
 
+use App\Http\Controllers\Admin\BusinessClaimController as AdminBusinessClaimController;
 use App\Http\Controllers\Admin\BusinessVerificationController;
 use App\Http\Controllers\Admin\ReviewVerificationController;
 use App\Http\Controllers\BusinessCardController;
+use App\Http\Controllers\BusinessClaimController;
 use App\Http\Controllers\BusinessLinkController;
 use App\Http\Controllers\BusinessProfileController;
+use App\Http\Controllers\BusinessPromoQrController;
 use App\Http\Controllers\BusinessVCardController;
+use App\Http\Controllers\CollectionController;
 use App\Http\Controllers\GoogleAuthController;
 use App\Http\Controllers\PasswordResetController;
 use App\Http\Controllers\PlacesAutocompleteController;
@@ -20,6 +24,7 @@ use Illuminate\Support\Facades\Route;
 Route::livewire('/', 'pages::home')->name('home');
 Route::livewire('/pricing', 'pages::pricing')->name('pricing');
 Route::livewire('/mission', 'pages::mission')->name('mission');
+Route::get('/collections/{slug}', CollectionController::class)->name('collections.show');
 Route::livewire('/listing-disclosure', 'pages::listing-disclosure')->name('listing-disclosure');
 Route::get('/robots.txt', [SitemapController::class, 'robots'])->name('robots');
 Route::get('/sitemap.xml', [SitemapController::class, 'index'])->name('sitemap.index');
@@ -31,7 +36,9 @@ Route::livewire('/two-factor-challenge', 'pages::two-factor-challenge')
     ->name('two-factor.challenge');
 Route::get('/b/{slug}', BusinessLinkController::class)->where('slug', '[a-z0-9-]+')->name('business.link');
 Route::get('/businesses/{business}', BusinessProfileController::class)->name('businesses.show');
+Route::get('/businesses/{business}/claim', [BusinessClaimController::class, 'create'])->name('businesses.claim.create');
 Route::get('/businesses/{business}/card', BusinessCardController::class)->name('businesses.card');
+Route::get('/businesses/{business}/promo-qr', BusinessPromoQrController::class)->name('businesses.promo-qr');
 Route::get('/businesses/{business}/vcard', BusinessVCardController::class)->name('businesses.vcard');
 Route::livewire('/businesses/{business}/custom-page/edit', 'pages::custom-page-editor')
     ->middleware('auth')
@@ -41,6 +48,8 @@ Route::get('/businesses/{business}/reviews', [ReviewController::class, 'index'])
 Route::middleware('admin')->prefix('admin')->name('admin.')->group(function () {
     Route::livewire('/dashboard', 'pages::admin-dashboard')->name('dashboard');
     Route::get('/businesses', [BusinessVerificationController::class, 'index'])->name('businesses.index');
+    Route::get('/business-claims', [AdminBusinessClaimController::class, 'index'])->name('business-claims.index');
+    Route::patch('/business-claims/{claim}', [AdminBusinessClaimController::class, 'update'])->name('business-claims.update');
     Route::patch('/businesses/{business}/verification', [BusinessVerificationController::class, 'update'])->name('businesses.verification');
     Route::get('/review-verifications', [ReviewVerificationController::class, 'index'])->name('review-verifications.index');
     Route::get('/review-verifications/{verification}/evidence', [ReviewVerificationController::class, 'evidence'])
@@ -50,6 +59,8 @@ Route::middleware('admin')->prefix('admin')->name('admin.')->group(function () {
 });
 
 Route::middleware('auth')->group(function () {
+    Route::post('/businesses/{business}/claim', [BusinessClaimController::class, 'store'])
+        ->middleware('throttle:5,1')->name('businesses.claim.store');
     Route::get('/email/verify', function (Request $request) {
         if ($request->user()->hasVerifiedEmail()) {
             return redirect()->route('home');

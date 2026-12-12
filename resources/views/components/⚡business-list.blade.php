@@ -6,6 +6,7 @@ use App\Services\Geocoder;
 use Illuminate\Support\Facades\Auth;
 use Livewire\Attributes\Computed;
 use Livewire\Attributes\On;
+use Livewire\Attributes\Locked;
 use Livewire\Attributes\Url;
 use Livewire\Component;
 use Livewire\WithPagination;
@@ -13,6 +14,9 @@ use Livewire\WithPagination;
 new class extends Component
 {
     use WithPagination;
+
+    #[Locked]
+    public string $collectionSlug = '';
 
     #[Url]
     public string $search = '';
@@ -45,12 +49,53 @@ new class extends Component
     #[Url(as: 'saved')]
     public bool $savedOnly = false;
 
+    #[Url(as: 'perk')]
+    public bool $hasPerk = false;
+
+    #[Url(as: 'video')]
+    public bool $hasVideo = false;
+
     public array $categories = ['All', ...Business::CATEGORIES];
 
     #[Computed]
     public function businesses()
     {
         $query = Business::query()->with('user.businesses')->visibleTo(Auth::user());
+
+        if ($this->collectionSlug !== '') {
+            $collection = config('collections')[$this->collectionSlug] ?? null;
+            abort_unless(is_array($collection), 404);
+            if (isset($collection['category'])) {
+                $query->where('category', $collection['category']);
+            }
+            if (isset($collection['categories'])) {
+                $query->whereIn('category', $collection['categories']);
+            }
+            if (isset($collection['city'])) {
+                $query->where(function ($query) use ($collection) {
+                    $query->where('city', $collection['city'])
+                        ->orWhere(fn ($query) => $query->whereNull('city')->where('location', 'like', $collection['city'].',%'));
+                });
+            }
+            if (isset($collection['neighborhood'])) {
+                $term = '%'.$collection['neighborhood'].'%';
+                $query->where(fn ($query) => $query->where('address', 'like', $term)->orWhere('location', 'like', $term));
+            }
+            if (isset($collection['tag'])) {
+                $query->whereJsonContains('tags', $collection['tag']);
+            }
+            if ($collection['verified'] ?? false) {
+                $query->where('is_verified', true)->where('is_claimed', true);
+            }
+        }
+
+        if ($this->hasPerk) {
+            $query->withAvailablePerk();
+        }
+
+        if ($this->hasVideo) {
+            $query->whereJsonLength('youtube_videos', '>', 0);
+        }
 
         if ($this->category !== 'All') {
             $query->where('category', $this->category);
@@ -228,7 +273,7 @@ new class extends Component
 
     public function updated(string $property): void
     {
-        if (in_array($property, ['search', 'location', 'category', 'sortVal', 'parking', 'insuranceType', 'distance'], true)) {
+        if (in_array($property, ['search', 'location', 'category', 'sortVal', 'parking', 'insuranceType', 'distance', 'hasPerk', 'hasVideo'], true)) {
             $this->resetPage();
         }
     }
@@ -243,7 +288,7 @@ new class extends Component
 
     public function resetFilters(): void
     {
-        $this->reset(['search', 'location', 'category', 'sortVal', 'parking', 'insuranceType', 'distance', 'savedOnly']);
+        $this->reset(['search', 'location', 'category', 'sortVal', 'parking', 'insuranceType', 'distance', 'savedOnly', 'hasPerk', 'hasVideo']);
         $this->resetPage();
         $this->dispatch('saved-filter-changed', active: false);
     }
@@ -325,10 +370,12 @@ new class extends Component
             <h2 class="text-xl font-bold text-slate-900">
                 @if($category !== 'All') {{ $category }} Businesses @else All Local Businesses @endif
             </h2>
-            <p class="text-xs text-slate-500 mt-1">Showing {{ $this->businesses->count() }} of {{ $this->businesses->total() }} business{{ $this->businesses->total() === 1 ? '' : 'es' }}</p>
+            <p class="text-xs text-slate-500 mt-1">@if ($this->businesses->total() >= 25) Showing {{ $this->businesses->count() }} of {{ $this->businesses->total() }} businesses @else Explore Verified Local Businesses @endif</p>
         </div>
 
-        <div class="flex items-center space-x-3">
+        <div class="flex flex-wrap items-center gap-3">
+            <label class="inline-flex items-center gap-1 text-xs font-semibold text-slate-600"><input type="checkbox" wire:model.live="hasPerk" class="rounded border-slate-300 text-amber-600"> Has Community Perk</label>
+            <label class="inline-flex items-center gap-1 text-xs font-semibold text-slate-600"><input type="checkbox" wire:model.live="hasVideo" class="rounded border-slate-300 text-amber-600"> Has Video</label>
             @if ($category === 'Dining & Food')
                 <label for="parking-select" class="text-xs font-semibold text-slate-500"><i class="fa-solid fa-square-parking mr-1 text-amber-600"></i>Parking:</label>
                 <select id="parking-select" wire:model.live="parking" class="bg-white border border-slate-200 text-slate-700 text-xs rounded-xl px-3 py-2 focus:ring-2 focus:ring-amber-500 focus:outline-none">
@@ -346,7 +393,7 @@ new class extends Component
                     @endforeach
                 </select>
             @endif
-            @if ($category !== 'All' || trim($search) !== '' || trim($location) !== '')
+            @if ($category !== 'All' || trim($search) !== '' || trim($location) !== '' || $hasPerk || $hasVideo)
                 <button type="button" wire:click="resetFilters"
                         class="px-3 py-2 rounded-xl text-xs font-semibold border border-slate-200 text-slate-600 hover:bg-amber-50 hover:text-slate-900 transition">
                     <i class="fa-solid fa-xmark mr-1"></i> Clear Filters
@@ -489,9 +536,9 @@ new class extends Component
                                 <i class="fa-solid fa-location-dot shrink-0 text-amber-400"></i>
                                 <span class="truncate">{{ $business->location }}</span>
                             </div>
-                            @unless ($business->is_verified)
+                            @if ($business->is_claimed && ! $business->is_verified)
                                 <span class="shrink-0 rounded-full bg-amber-500 px-2.5 py-1 text-xs font-semibold text-slate-950 shadow-md">Pending verification</span>
-                            @endunless
+                            @endif
                         </div>
                     </div>
 
@@ -530,16 +577,18 @@ new class extends Component
                         <div>
                             <div class="flex justify-between items-start mb-2">
                                 <h3 class="font-bold text-slate-900 text-base group-hover:text-amber-600 transition-colors line-clamp-1">
-                                    @if ($business->is_verified)
+                                    @if ($business->is_verified || ! $business->is_claimed)
                                         <a href="{{ route('businesses.show', $business) }}" @click.stop>{{ $business->name }}</a>
                                     @else
                                         {{ $business->name }}
                                     @endif
                                 </h3>
-                                <div class="flex items-center space-x-1 bg-amber-50 text-amber-800 px-2 py-0.5 rounded-md text-xs font-bold shrink-0">
-                                    <i class="fa-solid fa-star text-amber-500 text-[10px]"></i>
-                                    <span>{{ $business->reviews_count ? number_format($business->reviews_avg_rating, 1) . ' (' . $business->reviews_count . ')' : 'Not yet rated' }}</span>
-                                </div>
+                                @if ($business->reviews_count > 0)
+                                    <div class="flex items-center space-x-1 bg-amber-50 text-amber-800 px-2 py-0.5 rounded-md text-xs font-bold shrink-0">
+                                        <i class="fa-solid fa-star text-amber-500 text-[10px]"></i>
+                                        <span>{{ number_format($business->reviews_avg_rating, 1) }} ({{ $business->reviews_count }})</span>
+                                    </div>
+                                @endif
                             </div>
 
                             @if ($business->distance_miles !== null)
@@ -547,6 +596,12 @@ new class extends Component
                                     <i class="fa-solid fa-location-dot"></i>
                                     {{ $business->distance_miles < 0.1 ? 'Less than 0.1' : number_format($business->distance_miles, 1) }} mi away
                                 </span>
+                            @endif
+                            @if ($business->hasAvailablePerk())
+                                <span class="inline-flex rounded-md bg-emerald-50 px-2 py-0.5 text-[11px] font-semibold text-emerald-700">Member Perk</span>
+                            @endif
+                            @if (app(\App\Services\YouTubeVideo::class)->embedUrls($business->youtube_videos))
+                                <span class="inline-flex rounded-md bg-amber-50 px-2 py-0.5 text-[11px] font-semibold text-amber-700">Video Spotlight</span>
                             @endif
 
                             @if ($business->free_parking !== null && $business->category === 'Dining & Food')
@@ -615,7 +670,11 @@ new class extends Component
                         </div>
 
                         <div class="pt-3 border-t border-slate-100 flex items-center justify-between gap-2">
-                            <span class="text-xs text-slate-400">Verified Black-Owned</span>
+                            @if ($business->is_claimed && $business->is_verified)
+                                <span class="text-xs text-slate-400">Verified Black-Owned</span>
+                            @else
+                                <span></span>
+                            @endif
                             <div class="flex items-center space-x-2">
                                 @if ($business->phone)
                                     <a href="tel:{{ $business->phone }}" class="text-xs font-bold text-amber-600 hover:text-amber-700 flex items-center space-x-1">

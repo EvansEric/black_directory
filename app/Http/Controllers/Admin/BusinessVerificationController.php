@@ -45,6 +45,7 @@ class BusinessVerificationController extends Controller
         ]);
 
         $verified = (bool) $validated['is_verified'];
+        abort_if($verified && ! $business->is_claimed, 422, 'Approve an ownership claim before verifying this listing.');
         $business->is_verified = $verified;
         $business->save();
 

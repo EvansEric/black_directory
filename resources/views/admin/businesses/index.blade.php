@@ -39,7 +39,7 @@
                                 <p class="mt-1 text-xs text-slate-500">Submitted {{ $business->created_at?->format('M j, Y') }} &middot; ID {{ $business->id }}</p>
                             </div>
                             <span class="rounded-full px-3 py-1 text-xs font-bold {{ $business->is_verified ? 'bg-emerald-100 text-emerald-800' : 'bg-amber-100 text-amber-900' }}">
-                                {{ $business->is_verified ? 'Verified' : 'Pending' }}
+                                {{ ! $business->is_claimed ? 'Unclaimed' : ($business->is_verified ? 'Verified' : 'Pending') }}
                             </span>
                         </div>
 
@@ -58,6 +58,7 @@
                             <p class="mt-1 whitespace-pre-line break-words text-sm text-slate-600">{{ app(\App\Services\BusinessDescription::class)->plainText($business) }}</p>
                         </div>
 
+                        @if ($business->is_claimed)
                         <form method="POST" action="{{ route('admin.businesses.verification', $business) }}" class="mt-5">
                             @csrf
                             @method('PATCH')
@@ -72,6 +73,9 @@
                                 {{ $business->is_verified ? 'Remove verification' : 'Verify business' }}
                             </button>
                         </form>
+                        @else
+                            <a href="{{ route('admin.business-claims.index') }}" class="mt-5 inline-block text-sm font-semibold text-amber-700 hover:underline">Review claims</a>
+                        @endif
                     </article>
                 @empty
                     <p class="rounded-2xl border border-slate-200 bg-white p-6 text-sm text-slate-600">No businesses match these filters.</p>

@@ -10,6 +10,7 @@ use Illuminate\Database\Eloquent\Model;
 use Illuminate\Database\Eloquent\Relations\BelongsTo;
 use Illuminate\Database\Eloquent\Relations\HasMany;
 use Illuminate\Support\Facades\Storage;
+use Illuminate\Support\Str;
 use Laravel\Cashier\Billable;
 
 class Business extends Model
@@ -46,6 +47,9 @@ class Business extends Model
         'reviews_count',
         'featured',
         'is_verified',
+        'is_claimed',
+        'perk_title',
+        'perk_description',
         'tags',
         'free_parking',
         'insurance_types',
@@ -94,8 +98,28 @@ class Business extends Model
 
     protected static function booted(): void
     {
+        static::creating(function (self $business): void {
+            $business->is_claimed ??= true;
+            if (blank($business->slug)) {
+                $base = Str::limit(Str::slug($business->name), 200, '');
+                $base = $base === '' || ctype_digit($base) ? 'business-'.$base : $base;
+                $slug = $base;
+                $suffix = 2;
+                while (static::query()->where('slug', $slug)->exists()) {
+                    $slug = $base.'-'.$suffix++;
+                }
+                $business->slug = $slug;
+            }
+        });
+
         // The combined "City, ST" label stays in sync for search and display.
         static::saving(function (self $business): void {
+            if ($business->is_claimed === false) {
+                $business->is_verified = false;
+            }
+            if (strtolower(trim((string) $business->city)) === 'sugarland') {
+                $business->city = 'Sugar Land';
+            }
             if (filled($business->city) && filled($business->state)) {
                 $business->location = trim($business->city).', '.strtoupper(trim($business->state));
             }
@@ -135,6 +159,7 @@ class Business extends Model
         'featured' => 'boolean',
         'has_rich_description' => 'boolean',
         'is_verified' => 'boolean',
+        'is_claimed' => 'boolean',
         'free_parking' => 'boolean',
         'insurance_types' => 'array',
         'latitude' => 'float',
@@ -142,6 +167,20 @@ class Business extends Model
         'rating' => 'decimal:1',
         'subscription_ends_at' => 'datetime',
     ];
+
+    public function getRouteKeyName(): string
+    {
+        return 'slug';
+    }
+
+    public function resolveRouteBinding($value, $field = null): ?self
+    {
+        if ($field === null && ctype_digit((string) $value)) {
+            return $this->whereKey($value)->first();
+        }
+
+        return static::query()->where($field ?? $this->getRouteKeyName(), $value)->first();
+    }
 
     /** @return HasMany<BusinessReview, $this> */
     public function reviews(): HasMany
@@ -238,7 +277,7 @@ class Business extends Model
             return null;
         }
 
-        return filled($this->custom_slug) ? route('business.link', $this->custom_slug) : $this->website;
+        return $this->is_verified && filled($this->custom_slug) ? route('business.link', $this->custom_slug) : $this->website;
     }
 
     public function canAccessCustomUrl(): bool
@@ -266,6 +305,38 @@ class Business extends Model
         }
 
         return SubscriptionGating::canAccessSocialLinks($this);
+    }
+
+    public function hasAvailablePerk(): bool
+    {
+        return filled($this->perk_title)
+            && ($this->user?->is_admin || SubscriptionGating::canAccessCommunityPerks($this));
+    }
+
+    /**
+     * Match the Standard feature entitlement before pagination, including an owner's Pro listing.
+     *
+     * @param  Builder<Business>  $query
+     * @return Builder<Business>
+     */
+    public function scopeWithAvailablePerk(Builder $query): Builder
+    {
+        $now = now()->toDateTimeString();
+
+        return $query->whereNotNull('businesses.perk_title')->where('businesses.perk_title', '!=', '')
+            ->whereRaw("(
+                EXISTS (SELECT 1 FROM users WHERE users.id = businesses.user_id AND users.is_admin = 1)
+                OR (businesses.is_verified = 1 AND (
+                    (LOWER(COALESCE(businesses.subscription_tier, 'free')) IN ('standard', 'basic', 'pro', 'featured')
+                        AND (LOWER(COALESCE(businesses.subscription_status, 'active')) IN ('active', 'trialing') OR businesses.subscription_ends_at > ?))
+                    OR EXISTS (SELECT 1 FROM users WHERE users.id = businesses.user_id
+                        AND LOWER(COALESCE(users.complimentary_plan_tier, 'free')) IN ('standard', 'pro'))
+                    OR EXISTS (SELECT 1 FROM businesses AS perk_plan_business
+                        WHERE perk_plan_business.user_id = businesses.user_id AND perk_plan_business.is_verified = 1
+                        AND LOWER(COALESCE(perk_plan_business.subscription_tier, 'free')) IN ('pro', 'featured')
+                        AND (LOWER(COALESCE(perk_plan_business.subscription_status, 'active')) IN ('active', 'trialing') OR perk_plan_business.subscription_ends_at > ?))
+                ))
+            )", [$now, $now]);
     }
 
     /**
@@ -476,7 +547,7 @@ class Business extends Model
     }
 
     /**
-     * Unverified listings are only visible to their owner and admins.
+     * Claimed, unverified listings are only visible to their owner and admins.
      *
      * @param  Builder<Business>  $query
      * @return Builder<Business>
@@ -488,7 +559,7 @@ class Business extends Model
         }
 
         return $query->where(function ($q) use ($user) {
-            $q->where('businesses.is_verified', true);
+            $q->where('businesses.is_verified', true)->orWhere('businesses.is_claimed', false);
 
             if ($user) {
                 $q->orWhere('businesses.user_id', $user->id);

@@ -327,6 +327,7 @@ class extends Component
     public function verifyBusiness(int $businessId, AdminUserPlanService $plans): void
     {
         $business = Business::findOrFail($businessId);
+        abort_unless($business->is_claimed, 422, 'Approve an ownership claim before verifying this listing.');
         $business->update(['is_verified' => true]);
         $plans->applyComplimentaryPlanTo($business->user);
         session()->flash('status', 'Business verified successfully.');
@@ -353,6 +354,7 @@ class extends Component
                 <div class="mb-8">
                     <p class="text-xs font-bold uppercase tracking-wider text-amber-700">Admin Panel</p>
                     <a href="{{ route('admin.review-verifications.index') }}" class="mt-3 inline-block text-sm font-semibold text-amber-700 hover:underline lg:hidden">Review Verification</a>
+                    <a href="{{ route('admin.business-claims.index') }}" class="mt-3 ml-4 inline-block text-sm font-semibold text-amber-700 hover:underline lg:hidden">Business Claims</a>
                     <div class="mt-2 flex items-center justify-between">
                         <h1 class="font-serif text-3xl font-bold text-slate-900">
                             @if ($section === 'analytics') Analytics Dashboard @elseif ($section === 'businesses') Business Verification @else User Management @endif
@@ -525,7 +527,7 @@ class extends Component
                                         <p class="mt-1 text-xs text-slate-500">Submitted {{ $business->created_at?->format('M j, Y') }} &middot; ID {{ $business->id }}</p>
                                     </div>
                                     <span class="rounded-full px-3 py-1 text-xs font-bold {{ $business->is_verified ? 'bg-emerald-100 text-emerald-800' : 'bg-amber-100 text-amber-900' }}">
-                                        {{ $business->is_verified ? 'Verified' : 'Pending' }}
+                                        {{ ! $business->is_claimed ? 'Unclaimed' : ($business->is_verified ? 'Verified' : 'Pending') }}
                                     </span>
                                 </div>
 
@@ -544,7 +546,9 @@ class extends Component
                                 @endif
 
                                 <div class="mt-4 flex flex-wrap gap-2">
-                                    @if (! $business->is_verified)
+                                    @if (! $business->is_claimed)
+                                        <a href="{{ route('admin.business-claims.index') }}" class="rounded-lg border border-slate-300 px-4 py-2 text-sm font-bold text-slate-700">Review claims</a>
+                                    @elseif (! $business->is_verified)
                                         <button
                                             wire:click="verifyBusiness({{ $business->id }})"
                                             data-toastr-confirm="Verify this business?"

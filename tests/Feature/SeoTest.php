@@ -98,7 +98,7 @@ it('publishes linked business profiles with accurate structured data and no fabr
     $response = $this->get(route('businesses.show', $business));
     $response->assertOk()
         ->assertSee($business->description)
-        ->assertSee('Not yet rated')
+        ->assertDontSee('Not yet rated')
         ->assertSee('href="'.route('reviews.index', $business).'"', false)
         ->assertSee('<link rel="canonical" href="'.route('businesses.show', $business).'">', false);
 
@@ -202,7 +202,7 @@ it('serves valid discoverable sitemaps containing only public verified listings'
 
     $response = $this->get(route('sitemap.pages'))->assertOk();
     $pages = simplexml_load_string($response->getContent());
-    expect($pages->url)->toHaveCount(count(config('seo.pages')));
+    expect($pages->url)->toHaveCount(count(config('seo.pages')) + count(config('collections')));
     $response->assertDontSee('/profile')->assertDontSee('/admin/');
 
     $response = $this->get(route('sitemap.businesses', 1))->assertOk();
@@ -221,6 +221,7 @@ it('splits business sitemaps into batches without dropping listings', function (
     Business::query()->insert(array_map(fn (int $index): array => [
         'user_id' => $owner->id,
         'name' => "Business $index",
+        'slug' => "business-$index",
         'category' => 'Retail & Fashion',
         'location' => 'Atlanta, GA',
         'description' => 'Local shop.',

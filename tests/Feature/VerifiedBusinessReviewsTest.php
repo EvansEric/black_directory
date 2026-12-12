@@ -52,11 +52,11 @@ it('does not present legacy ratings as verified customer ratings', function () {
     $business = reviewBusiness();
 
     Livewire::test('business-list')
-        ->assertSee('Not yet rated')
+        ->assertDontSee('Not yet rated')
         ->assertDontSee('5.0 (99)');
     Livewire::test('business-details-modal')
         ->call('open', $business->id)
-        ->assertSee('Not yet rated')
+        ->assertDontSee('Not yet rated')
         ->assertDontSee('(99 reviews)');
 });
 

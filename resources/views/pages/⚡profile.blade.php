@@ -132,6 +132,28 @@ class extends Component
                 </div>
             @endforelse
         </section>
+
+        @foreach ($this->businesses as $business)
+            @if ($business->is_claimed && $business->is_verified)
+                @php
+                    $profileUrl = route('businesses.show', $business);
+                    $badgeSnippet = '<a href="'.e($profileUrl).'" style="display:inline-block;padding:10px 14px;border:1px solid #d97706;border-radius:8px;color:#92400e;background:#fffbeb;font-family:sans-serif;font-weight:bold;text-decoration:none">Verified on Noir Directory</a>';
+                @endphp
+                <section class="mt-6 rounded-2xl border border-slate-200 bg-white p-6 shadow-sm" x-data="{ copied: false, error: false }">
+                    <h2 class="font-bold text-slate-900">Promote Your Listing</h2>
+                    <p class="mt-1 text-sm text-slate-600">Share {{ $business->name }} with your community.</p>
+                    <div class="mt-4 flex flex-wrap gap-3">
+                        <button type="button" @click="if (!navigator.clipboard) { error = true; copied = false } else { navigator.clipboard.writeText(@js($profileUrl)).then(() => { copied = true; error = false }).catch(() => { error = true; copied = false }) }" class="rounded-xl bg-amber-600 px-4 py-2 text-sm font-bold text-white hover:bg-amber-500">Copy Profile Link</button>
+                        <a href="{{ route('businesses.promo-qr', $business) }}" class="rounded-xl border border-slate-300 px-4 py-2 text-sm font-bold text-slate-700 hover:bg-amber-50">Download Profile QR Code</a>
+                    </div>
+                    <p x-show="copied" x-cloak role="status" class="mt-2 text-xs text-emerald-700">Profile link copied.</p>
+                    <p x-show="error" x-cloak role="alert" class="mt-2 text-xs text-red-700">Could not copy. Select the profile link below instead.</p>
+                    <p class="mt-3 break-all text-xs text-slate-600">{{ $profileUrl }}</p>
+                    <label for="badge-{{ $business->id }}" class="mt-4 block text-xs font-semibold text-slate-700">Verified badge HTML</label>
+                    <textarea id="badge-{{ $business->id }}" readonly rows="2" class="mt-1 w-full rounded-xl border border-slate-300 p-3 text-xs">{{ $badgeSnippet }}</textarea>
+                </section>
+            @endif
+        @endforeach
     </main>
 
     <x-footer />

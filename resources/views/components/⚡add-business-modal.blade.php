@@ -49,6 +49,10 @@ new class extends Component
 
     public string $tags = '';
 
+    public string $perkTitle = '';
+
+    public string $perkDescription = '';
+
     public string $freeParking = '';
 
     public array $insuranceTypes = [];
@@ -94,6 +98,8 @@ new class extends Component
                     : ['nullable']),
             ],
             'tags' => ['nullable', 'string', 'max:1000'],
+            'perkTitle' => ['nullable', 'string', 'max:255', 'required_with:perkDescription'],
+            'perkDescription' => ['nullable', 'string', 'max:2000'],
             'freeParking' => ['nullable', 'in:0,1'],
             'insuranceTypes' => ['array'],
             'insuranceTypes.*' => ['string', Rule::in(array_keys(Business::INSURANCE_TYPES))],
@@ -188,6 +194,12 @@ new class extends Component
             ? Business::query()->findOrFail($this->editingBusinessId)
             : null;
 
+        if ($this->canEditPerk()) {
+            $data['perk_title'] = filled($data['perkTitle']) ? trim($data['perkTitle']) : null;
+            $data['perk_description'] = filled($data['perkDescription']) ? trim($data['perkDescription']) : null;
+        }
+        unset($data['perkTitle'], $data['perkDescription']);
+
         // Custom links are a Standard-tier feature.
         if (! $this->canEditWebsite()) {
             $data['website'] = $existingBusiness?->website;
@@ -264,6 +276,7 @@ new class extends Component
                 ...$data,
                 'image' => $imagePath,
                 'user_id' => Auth::id(),
+                'is_claimed' => ! (Auth::user()->is_admin || Auth::user()->is_super_admin),
                 'rating' => 5.0,
                 'reviews_count' => 0,
                 'featured' => true,
@@ -315,6 +328,8 @@ new class extends Component
         $this->tiktokUrl = $business->tiktok_url ?? '';
         $this->customSlug = $business->custom_slug ?? '';
         $this->tags = implode(', ', $business->tags ?? []);
+        $this->perkTitle = $business->perk_title ?? '';
+        $this->perkDescription = $business->perk_description ?? '';
         $this->freeParking = $business->free_parking === null ? '' : ($business->free_parking ? '1' : '0');
         $this->insuranceTypes = $business->insurance_types ?? [];
         $this->image = null;
@@ -372,7 +387,7 @@ new class extends Component
 
     private function resetForm(): void
     {
-        $this->reset(['name', 'city', 'state', 'address', 'addressUnit', 'zip', 'phone', 'website', 'facebookUrl', 'instagramUrl', 'xUrl', 'tiktokUrl', 'customSlug', 'tags', 'freeParking', 'insuranceTypes', 'image', 'foodPhotos', 'existingFoodPhotos', 'description', 'latitude', 'longitude', 'editingBusinessId']);
+        $this->reset(['name', 'city', 'state', 'address', 'addressUnit', 'zip', 'phone', 'website', 'facebookUrl', 'instagramUrl', 'xUrl', 'tiktokUrl', 'customSlug', 'tags', 'perkTitle', 'perkDescription', 'freeParking', 'insuranceTypes', 'image', 'foodPhotos', 'existingFoodPhotos', 'description', 'latitude', 'longitude', 'editingBusinessId']);
         $this->youtubeVideos = ['', '', ''];
         $this->category = 'Dining & Food';
         $this->resetValidation();
@@ -460,6 +475,14 @@ new class extends Component
         }
 
         return false;
+    }
+
+    public function canEditPerk(): bool
+    {
+        $user = Auth::user();
+
+        return (bool) ($user?->is_admin || $user?->is_super_admin)
+            || SubscriptionGating::canAccessCommunityPerks($this->currentBusiness());
     }
 
     public function limitMessage(): string
@@ -874,6 +897,16 @@ new class extends Component
                 @error('image') <p class="text-red-500 text-xs mt-1">{{ $message }}</p> @enderror
             </div>
 
+            @if ($this->canEditPerk())
+                <div>
+                    <label for="perk-title" class="block text-xs font-semibold text-slate-700 mb-1">Community perk title (optional)</label>
+                    <input id="perk-title" type="text" wire:model="perkTitle" maxlength="255" placeholder="10% off when you mention Noir Directory" class="w-full rounded-xl border border-slate-300 px-3 py-2 text-sm">
+                    @error('perkTitle') <p class="mt-1 text-xs text-red-500">{{ $message }}</p> @enderror
+                    <label for="perk-description" class="mt-3 block text-xs font-semibold text-slate-700 mb-1">Perk details (optional)</label>
+                    <textarea id="perk-description" wire:model="perkDescription" maxlength="2000" rows="3" class="w-full rounded-xl border border-slate-300 px-3 py-2 text-sm"></textarea>
+                    @error('perkDescription') <p class="mt-1 text-xs text-red-500">{{ $message }}</p> @enderror
+                </div>
+            @endif
             <div data-youtube-videos-field>
                 <label class="block text-xs font-semibold text-slate-700 mb-1">YouTube Videos (optional)</label>
                 <p class="mb-3 text-xs text-slate-500">Add up to 3 YouTube video URLs. Watch, Shorts, live, and share links are supported.</p>

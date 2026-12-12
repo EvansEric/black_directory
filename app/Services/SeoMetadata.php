@@ -41,7 +41,16 @@ class SeoMetadata
             ],
         ];
 
-        if ($business instanceof Business && $business->is_verified && $request->routeIs('businesses.show', 'reviews.index', 'business.link')) {
+        if ($request->routeIs('collections.show')) {
+            $collection = config('collections')[$request->route('slug')] ?? null;
+            if (is_array($collection)) {
+                $public = true;
+                $title = $collection['title'].' | Noir Directory';
+                $description = $collection['description'];
+            }
+        }
+
+        if ($business instanceof Business && ($business->is_verified || (! $business->is_claimed && $request->routeIs('businesses.show'))) && $request->routeIs('businesses.show', 'reviews.index', 'business.link')) {
             $public = true;
             $type = 'business.business';
             $description = Str::limit(app(BusinessDescription::class)->plainText($business), 155);
@@ -65,7 +74,7 @@ class SeoMetadata
                 }
             } else {
                 $title = "{$business->name} | {$business->category} in {$business->location} | Noir Directory";
-                if ($business->custom_slug && $business->canAccessCustomPage()) {
+                if ($business->is_verified && $business->custom_slug && $business->canAccessCustomPage()) {
                     $canonical = route('business.link', $business->custom_slug);
                 }
             }
@@ -101,8 +110,8 @@ class SeoMetadata
             $schema['@graph']
         ));
 
-        $filtered = $request->routeIs('home') && $request->hasAny([
-            'search', 'location', 'category', 'sortVal', 'parking', 'miles', 'insurance', 'saved',
+        $filtered = $request->routeIs('home', 'collections.show') && $request->hasAny([
+            'search', 'location', 'category', 'sortVal', 'parking', 'miles', 'insurance', 'saved', 'perk', 'video',
         ]);
 
         return [
@@ -119,7 +128,7 @@ class SeoMetadata
     /** @return array<string, mixed> */
     private function businessSchema(Business $business, string $description, string $image): array
     {
-        $url = $business->custom_slug && $business->canAccessCustomPage()
+        $url = $business->is_verified && $business->custom_slug && $business->canAccessCustomPage()
             ? route('business.link', $business->custom_slug)
             : route('businesses.show', $business);
         $schema = [

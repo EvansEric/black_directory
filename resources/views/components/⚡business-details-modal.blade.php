@@ -79,11 +79,13 @@ new class extends Component
                     <div>
                         <span class="mb-2 inline-flex rounded-lg bg-slate-900 px-2.5 py-1 text-[11px] font-semibold text-amber-400">{{ $business->category }}</span>
                         <h3 class="font-serif text-2xl font-bold text-slate-900">{{ $business->name }}</h3>
-                        <div class="mt-1 flex items-center gap-1 text-xs font-bold text-amber-800">
-                            <i class="fa-solid fa-star text-[10px] text-amber-500"></i>
-                            @php $reviewCount = $business->reviews()->count(); @endphp
-                            <span>{{ $reviewCount ? number_format($business->reviews()->avg('rating'), 1) . ' (' . $reviewCount . ' verified reviews)' : 'Not yet rated' }}</span>
-                        </div>
+                        @php $reviewCount = $business->reviews()->count(); @endphp
+                        @if ($reviewCount > 0)
+                            <div class="mt-1 flex items-center gap-1 text-xs font-bold text-amber-800">
+                                <i class="fa-solid fa-star text-[10px] text-amber-500"></i>
+                                <span>{{ number_format($business->reviews()->avg('rating'), 1) }} ({{ $reviewCount }} verified reviews)</span>
+                            </div>
+                        @endif
                     </div>
 
                     @if ($business->description)
@@ -95,6 +97,16 @@ new class extends Component
                     @endif
 
                     <x-business-videos :business="$business" />
+
+                    @if ($business->hasAvailablePerk())
+                        <div class="rounded-xl bg-emerald-50 p-4 text-sm">
+                            <p class="font-bold text-emerald-800">Member Perk: {{ $business->perk_title }}</p>
+                            @if (filled($business->perk_description)) <p class="mt-1 whitespace-pre-line text-slate-700">{{ $business->perk_description }}</p> @endif
+                        </div>
+                    @endif
+                    @if (! $business->is_claimed)
+                        <a href="{{ route('businesses.show', $business) }}" class="text-sm font-semibold text-amber-700 hover:underline">View or claim this profile</a>
+                    @endif
 
                     <ul class="space-y-2 text-sm text-slate-600">
                         <li class="flex items-start gap-2">

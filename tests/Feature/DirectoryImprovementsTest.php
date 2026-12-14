@@ -6,6 +6,7 @@ use App\Models\BusinessReview;
 use App\Models\ReviewVerification;
 use App\Models\User;
 use Illuminate\Support\Facades\DB;
+use Illuminate\Support\Facades\Storage;
 use Livewire\Livewire;
 
 function directoryBusiness(array $attributes = []): Business
@@ -25,14 +26,22 @@ function directoryBusiness(array $attributes = []): Business
 }
 
 it('uses the public default for missing directory images without replacing uploaded images', function () {
+    config(['filesystems.business_image_disk' => 'business-images']);
+    Storage::fake('business-images', ['url' => 'https://images.example.test']);
+    Storage::disk('business-images')->put('businesses/uploaded.jpg', 'existing image');
     directoryBusiness(['name' => 'No Image']);
     directoryBusiness(['name' => 'Uploaded Image', 'image' => 'businesses/uploaded.jpg']);
+    directoryBusiness(['name' => 'Missing Image', 'image' => 'businesses/missing.jpg']);
 
-    Livewire::test('business-list')
+    $component = Livewire::test('business-list')
         ->assertSeeHtml('src="'.asset('images/default_image_for_businesses.jpeg').'"')
-        ->assertSeeHtml('src="'.asset('storage/businesses/uploaded.jpg').'"')
+        ->assertSeeHtml('src="https://images.example.test/businesses/uploaded.jpg"')
+        ->assertDontSee('https://images.example.test/businesses/missing.jpg', false)
         ->assertSeeHtml('data-fallback="'.asset('images/default_image_for_businesses.jpeg').'"')
         ->assertSeeHtml('onerror="if (this.src !== this.dataset.fallback) this.src = this.dataset.fallback"');
+
+    Storage::disk('business-images')->put('businesses/missing.jpg', 'restored image');
+    $component->call('$refresh')->assertSeeHtml('src="https://images.example.test/businesses/missing.jpg"');
 });
 
 it('creates stable distinct slugs and redirects legacy numeric profile URLs', function () {

@@ -55,6 +55,8 @@ it('lets Standard dining businesses upload and remove food photos', function () 
 });
 
 it('keeps the business image on listing cards and opens food photos from a lightbox', function () {
+    Storage::fake('public');
+    Storage::disk('public')->put('businesses/logo.webp', 'existing image');
     $business = diningBusiness();
     $business->update([
         'image' => 'businesses/logo.webp',

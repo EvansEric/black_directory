@@ -282,6 +282,17 @@ class Business extends Model
             : null;
     }
 
+    public function availableImageUrl(): ?string
+    {
+        if (blank($this->image) || $this->image === self::DEFAULT_IMAGE_PATH) {
+            return $this->imageUrl();
+        }
+
+        return Storage::disk(config('filesystems.business_image_disk'))->exists($this->image)
+            ? $this->imageUrl()
+            : null;
+    }
+
     public function deleteImageIfUnused(?string $path): void
     {
         if (blank($path) || $path === self::DEFAULT_IMAGE_PATH || str_starts_with($path, 'http')) {

@@ -24,6 +24,17 @@ function directoryBusiness(array $attributes = []): Business
     ]);
 }
 
+it('uses the public default for missing directory images without replacing uploaded images', function () {
+    directoryBusiness(['name' => 'No Image']);
+    directoryBusiness(['name' => 'Uploaded Image', 'image' => 'businesses/uploaded.jpg']);
+
+    Livewire::test('business-list')
+        ->assertSeeHtml('src="'.asset('images/default_image_for_businesses.jpeg').'"')
+        ->assertSeeHtml('src="'.asset('storage/businesses/uploaded.jpg').'"')
+        ->assertSeeHtml('data-fallback="'.asset('images/default_image_for_businesses.jpeg').'"')
+        ->assertSeeHtml('onerror="this.onerror = null; this.src = this.dataset.fallback"');
+});
+
 it('creates stable distinct slugs and redirects legacy numeric profile URLs', function () {
     $first = directoryBusiness(['city' => 'Sugarland']);
     $second = directoryBusiness();

@@ -11,7 +11,7 @@
 
                 <div class="relative mx-auto flex h-40 w-40 items-center justify-center overflow-hidden rounded-full border-4 border-white/90 bg-slate-100 shadow-xl ring-8 ring-white/10">
                     @if ($business->canAccessLogo() && $business->image)
-                        <img src="{{ asset('storage/'.$business->image) }}" alt="{{ $business->name }} logo" class="h-full w-full object-cover">
+                        <img src="{{ $business->imageUrl() }}" alt="{{ $business->name }} logo" class="h-full w-full object-cover">
                     @else
                         <span class="font-serif text-6xl font-bold text-[#17614d]">{{ strtoupper(substr($business->name, 0, 1)) }}</span>
                     @endif

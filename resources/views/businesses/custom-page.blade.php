@@ -10,7 +10,7 @@
                         @if ($page['hero_image'])
                             <img src="{{ asset('storage/'.$page['hero_image']) }}" alt="" class="absolute inset-0 -z-10 h-full w-full object-cover opacity-45">
                         @elseif ($business->canAccessLogo() && $business->image)
-                            <img src="{{ asset('storage/'.$business->image) }}" alt="" class="absolute inset-0 -z-10 h-full w-full object-cover opacity-45">
+                            <img src="{{ $business->imageUrl() }}" alt="" class="absolute inset-0 -z-10 h-full w-full object-cover opacity-45">
                         @endif
                         <div class="absolute inset-0 -z-10" style="background: linear-gradient(135deg, {{ $page['primary_color'] }}e6, rgba(15,23,42,.9))"></div>
                         <div class="mx-auto max-w-4xl">

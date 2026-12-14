@@ -55,8 +55,8 @@ class SeoMetadata
             $type = 'business.business';
             $description = Str::limit(app(BusinessDescription::class)->plainText($business), 155);
 
-            if ($business->canAccessLogo() && filled($business->image)) {
-                $image = asset('storage/'.$business->image);
+            if ($business->canAccessLogo() && ($businessImageUrl = $business->imageUrl()) !== null) {
+                $image = $businessImageUrl;
             }
 
             if ($request->routeIs('reviews.index')) {

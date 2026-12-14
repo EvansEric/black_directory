@@ -240,7 +240,7 @@ new class extends Component
             unset($data['image']);
 
             if ($this->image) {
-                $imagePath = $this->image->store('businesses', 'public');
+                $imagePath = $this->storeBusinessImage();
                 $previousImage = $business->image;
                 $data['image'] = $imagePath;
             }
@@ -248,7 +248,7 @@ new class extends Component
             $business->update($data);
 
             if (isset($previousImage) && $previousImage && ! str_starts_with($previousImage, 'http')) {
-                Storage::disk('public')->delete($previousImage);
+                Storage::disk(config('filesystems.business_image_disk'))->delete($previousImage);
             }
 
             if ($this->canEditFoodPhotos()) {
@@ -269,7 +269,7 @@ new class extends Component
         } else {
             $imagePath = null;
             if ($this->image) {
-                $imagePath = $this->image->store('businesses', 'public');
+                $imagePath = $this->storeBusinessImage();
             }
 
             $business = Business::create([
@@ -290,6 +290,33 @@ new class extends Component
         $this->resetForm();
         $this->dispatch('business-updated');
         $this->dispatch('business-saved');
+    }
+
+    private function storeBusinessImage(): string
+    {
+        $path = $this->image->hashName('businesses');
+        $stream = $this->image->readStream();
+
+        if ($stream === false) {
+            throw new \RuntimeException('Unable to store the business image.');
+        }
+
+        try {
+            $disk = config('filesystems.business_image_disk');
+            $options = config("filesystems.disks.{$disk}.driver") === 's3'
+                ? ['before_upload' => static function (\Aws\CommandInterface $command): void {
+                    unset($command['ACL']);
+                }]
+                : [];
+
+            if (! Storage::disk($disk)->put($path, $stream, $options)) {
+                throw new \RuntimeException('Unable to store the business image.');
+            }
+        } finally {
+            fclose($stream);
+        }
+
+        return $path;
     }
 
     #[On('open-add-modal')]

@@ -76,7 +76,7 @@ class extends Component
                     <div class="flex min-w-0 items-start gap-4">
                         <div class="flex h-14 w-14 shrink-0 items-center justify-center overflow-hidden rounded-xl bg-amber-50 font-bold text-amber-700">
                             @if ($business->canAccessLogo() && $business->image)
-                                <img src="{{ asset('storage/'.$business->image) }}" alt="" class="h-full w-full object-cover">
+                                <img src="{{ $business->imageUrl() }}" alt="" class="h-full w-full object-cover">
                             @else
                                 {{ strtoupper(substr($business->name, 0, 1)) }}
                             @endif

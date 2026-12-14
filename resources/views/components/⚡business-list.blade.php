@@ -461,7 +461,7 @@ new class extends Component
                     class="cursor-pointer bg-white rounded-2xl border border-slate-200/80 overflow-hidden shadow-sm hover:shadow-xl transition-all duration-300 flex flex-col group"
                 >
                     <div class="relative h-40 overflow-hidden bg-slate-100">
-                        <img src="{{ ($business->canAccessLogo() && $business->image) ? asset('storage/' . $business->image) : asset('images/default_image_for_businesses.jpeg') }}"
+                        <img src="{{ ($business->canAccessLogo() && $business->image) ? $business->imageUrl() : asset('images/default_image_for_businesses.jpeg') }}"
                             data-fallback="{{ asset('images/default_image_for_businesses.jpeg') }}"
                             onerror="this.onerror = null; this.src = this.dataset.fallback"
                             alt="{{ $business->name }}" class="w-full h-full object-cover group-hover:scale-105 transition-transform duration-500">

@@ -3,9 +3,13 @@
 use App\Models\Business;
 use App\Models\User;
 use App\Services\Geocoder;
+use GuzzleHttp\Promise\Create;
+use GuzzleHttp\Psr7\Response;
+use Illuminate\Filesystem\FilesystemAdapter;
 use Illuminate\Http\UploadedFile;
 use Illuminate\Support\Facades\Storage;
 use Livewire\Livewire;
+use Psr\Http\Message\RequestInterface;
 
 function businessFor(User $user, array $attributes = []): Business
 {
@@ -66,6 +70,102 @@ it('allows free listings to upload, display, and replace a business image', func
     Storage::disk('public')->assertExists($replacement);
     Storage::disk('public')->assertMissing($firstImage);
     Livewire::test('business-list')->assertSee('storage/'.$replacement, false);
+});
+
+it('stores and displays business images using the configured image disk', function () {
+    config(['filesystems.business_image_disk' => 'business-images']);
+    Storage::fake('business-images', ['url' => 'https://images.example.test']);
+    Storage::fake('public');
+    $owner = User::factory()->create();
+
+    Livewire::actingAs($owner)->test('add-business-modal')
+        ->set('name', 'Bucket Image Shop')
+        ->set('city', 'Atlanta')
+        ->set('state', 'GA')
+        ->set('address', '123 Main St')
+        ->set('zip', '30303')
+        ->set('description', 'A local shop.')
+        ->set('image', UploadedFile::fake()->image('first.jpg'))
+        ->call('save')
+        ->assertHasNoErrors();
+
+    $business = $owner->businesses()->firstOrFail();
+    $firstImage = $business->image;
+    Storage::disk('business-images')->assertExists($firstImage);
+    Storage::disk('public')->assertMissing($firstImage);
+
+    $business->update(['is_verified' => true]);
+    $url = 'https://images.example.test/'.$firstImage;
+    Livewire::test('business-list')->assertSee($url, false);
+    $this->get(route('businesses.show', $business))->assertSee($url, false);
+    $this->actingAs($owner)->get(route('profile'))->assertSee($url, false);
+
+    Livewire::actingAs($owner)->test('add-business-modal')
+        ->call('editBusiness', $business->id)
+        ->set('image', UploadedFile::fake()->image('replacement.jpg'))
+        ->call('save')
+        ->assertHasNoErrors();
+
+    $replacement = $business->fresh()->image;
+    Storage::disk('business-images')->assertMissing($firstImage);
+    Storage::disk('business-images')->assertExists($replacement);
+    $business->fresh()->delete();
+    Storage::disk('business-images')->assertMissing($replacement);
+});
+
+it('uploads business images to S3 without an object ACL', function () {
+    $requests = [];
+    config([
+        'filesystems.business_image_disk' => 'business-images-s3',
+        'filesystems.disks.business-images-s3' => [
+            'driver' => 's3',
+            'key' => 'test',
+            'secret' => 'test',
+            'region' => 'auto',
+            'bucket' => 'test',
+            'endpoint' => 'https://storage.example.test',
+            'use_path_style_endpoint' => true,
+            'http_handler' => function (RequestInterface $request) use (&$requests) {
+                $requests[] = $request;
+
+                return Create::promiseFor(new Response(200));
+            },
+        ],
+    ]);
+
+    Livewire::actingAs(User::factory()->create())->test('add-business-modal')
+        ->set('name', 'S3 Image Shop')
+        ->set('city', 'Atlanta')
+        ->set('state', 'GA')
+        ->set('address', '123 Main St')
+        ->set('zip', '30303')
+        ->set('description', 'A local shop.')
+        ->set('image', UploadedFile::fake()->image('first.jpg'))
+        ->call('save')
+        ->assertHasNoErrors();
+
+    expect($requests)->toHaveCount(1)
+        ->and($requests[0]->getMethod())->toBe('PUT')
+        ->and($requests[0]->hasHeader('x-amz-acl'))->toBeFalse();
+});
+
+it('does not save a listing when storing its business image fails', function () {
+    config(['filesystems.business_image_disk' => 'unavailable']);
+    $component = Livewire::actingAs(User::factory()->create())->test('add-business-modal')
+        ->set('name', 'Failed Image Shop')
+        ->set('city', 'Atlanta')
+        ->set('state', 'GA')
+        ->set('address', '123 Main St')
+        ->set('zip', '30303')
+        ->set('description', 'A local shop.')
+        ->set('image', UploadedFile::fake()->image('first.jpg'));
+
+    $disk = Mockery::mock(FilesystemAdapter::class);
+    $disk->shouldReceive('put')->once()->andReturnFalse();
+    Storage::set('unavailable', $disk);
+
+    expect(fn () => $component->call('save'))->toThrow(RuntimeException::class, 'Unable to store the business image.');
+    expect(Business::where('name', 'Failed Image Shop')->exists())->toBeFalse();
 });
 
 it('validates images uploaded to free listings', function () {

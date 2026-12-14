@@ -129,7 +129,6 @@ class Business extends Model
             $customPage = is_array($business->custom_page) ? $business->custom_page : [];
             $paths = [
                 ...(is_array($business->food_photos) ? $business->food_photos : []),
-                $business->image,
                 $customPage['hero_image'] ?? null,
                 ...(is_array($customPage['gallery'] ?? null) ? $customPage['gallery'] : []),
             ];
@@ -148,6 +147,10 @@ class Business extends Model
             ));
 
             Storage::disk('public')->delete($paths);
+
+            if (filled($business->image) && ! str_starts_with($business->image, 'http')) {
+                Storage::disk(config('filesystems.business_image_disk'))->delete($business->image);
+            }
         });
     }
 
@@ -266,6 +269,13 @@ class Business extends Model
         }
 
         return SubscriptionGating::canAccessLogo($this);
+    }
+
+    public function imageUrl(): ?string
+    {
+        return filled($this->image)
+            ? Storage::disk(config('filesystems.business_image_disk'))->url($this->image)
+            : null;
     }
 
     /**

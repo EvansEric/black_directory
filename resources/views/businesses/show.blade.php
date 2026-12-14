@@ -21,7 +21,7 @@
             <p class="mt-3 text-slate-600">{{ $business->location }}</p>
 
             @if ($business->canAccessLogo() && $business->image)
-                <img src="{{ asset('storage/'.$business->image) }}" alt="{{ $business->name }}" class="mt-6 max-h-80 rounded-xl object-contain">
+                <img src="{{ $business->imageUrl() }}" alt="{{ $business->name }}" class="mt-6 max-h-80 rounded-xl object-contain">
             @endif
 
             <h2 class="mt-8 text-xl font-bold text-slate-900">About {{ $business->name }}</h2>

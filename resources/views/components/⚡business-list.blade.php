@@ -463,7 +463,7 @@ new class extends Component
                     <div class="relative h-40 overflow-hidden bg-slate-100">
                         <img src="{{ ($business->canAccessLogo() && $business->image) ? $business->imageUrl() : asset(\App\Models\Business::DEFAULT_IMAGE_PATH) }}"
                             data-fallback="{{ asset(\App\Models\Business::DEFAULT_IMAGE_PATH) }}"
-                            onerror="this.onerror = null; this.src = this.dataset.fallback"
+                            onerror="if (this.src !== this.dataset.fallback) this.src = this.dataset.fallback"
                             alt="{{ $business->name }}" class="w-full h-full object-cover group-hover:scale-105 transition-transform duration-500">
                         <div class="absolute inset-0 bg-linear-to-t from-slate-900/60 via-transparent to-transparent"></div>
                         @if ($foodPhotos)

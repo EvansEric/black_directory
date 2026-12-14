@@ -32,7 +32,7 @@ it('uses the public default for missing directory images without replacing uploa
         ->assertSeeHtml('src="'.asset('images/default_image_for_businesses.jpeg').'"')
         ->assertSeeHtml('src="'.asset('storage/businesses/uploaded.jpg').'"')
         ->assertSeeHtml('data-fallback="'.asset('images/default_image_for_businesses.jpeg').'"')
-        ->assertSeeHtml('onerror="this.onerror = null; this.src = this.dataset.fallback"');
+        ->assertSeeHtml('onerror="if (this.src !== this.dataset.fallback) this.src = this.dataset.fallback"');
 });
 
 it('creates stable distinct slugs and redirects legacy numeric profile URLs', function () {

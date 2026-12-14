@@ -113,6 +113,50 @@ it('stores and displays business images using the configured image disk', functi
     Storage::disk('business-images')->assertMissing($replacement);
 });
 
+it('uses the public default for listings that reference its public image path', function () {
+    config(['filesystems.business_image_disk' => 'business-images']);
+    Storage::fake('business-images', ['url' => 'https://images.example.test']);
+    $owner = User::factory()->create();
+    $business = businessFor($owner, ['image' => Business::DEFAULT_IMAGE_PATH]);
+
+    Livewire::test('business-list')
+        ->assertSeeHtml('src="'.asset(Business::DEFAULT_IMAGE_PATH).'"')
+        ->assertDontSee('https://images.example.test/'.Business::DEFAULT_IMAGE_PATH, false);
+    $this->get(route('businesses.show', $business))
+        ->assertSeeHtml('src="'.asset(Business::DEFAULT_IMAGE_PATH).'"');
+
+    Storage::disk('business-images')->put(Business::DEFAULT_IMAGE_PATH, 'existing object');
+    Livewire::actingAs($owner)->test('add-business-modal')
+        ->call('editBusiness', $business->id)
+        ->set('image', UploadedFile::fake()->image('replacement.jpg'))
+        ->call('save')
+        ->assertHasNoErrors();
+
+    Storage::disk('business-images')->assertExists(Business::DEFAULT_IMAGE_PATH);
+});
+
+it('preserves an image still used by another listing when replacing or deleting it', function () {
+    Storage::fake('public');
+    $first = businessFor(User::factory()->create(), ['image' => 'businesses/shared.jpg']);
+    $second = businessFor(User::factory()->create(), ['image' => 'businesses/shared.jpg']);
+    Storage::disk('public')->put('businesses/shared.jpg', 'shared image');
+
+    Livewire::actingAs($first->user)->test('add-business-modal')
+        ->call('editBusiness', $first->id)
+        ->set('image', UploadedFile::fake()->image('replacement.jpg'))
+        ->call('save')
+        ->assertHasNoErrors();
+
+    Storage::disk('public')->assertExists('businesses/shared.jpg');
+    expect($second->fresh()->image)->toBe('businesses/shared.jpg');
+
+    $third = businessFor(User::factory()->create(), ['image' => 'businesses/shared.jpg']);
+    $second->delete();
+    Storage::disk('public')->assertExists('businesses/shared.jpg');
+    $third->delete();
+    Storage::disk('public')->assertMissing('businesses/shared.jpg');
+});
+
 it('uploads business images to S3 without an object ACL', function () {
     $requests = [];
     config([

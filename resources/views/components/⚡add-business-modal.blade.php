@@ -247,8 +247,8 @@ new class extends Component
 
             $business->update($data);
 
-            if (isset($previousImage) && $previousImage && ! str_starts_with($previousImage, 'http')) {
-                Storage::disk(config('filesystems.business_image_disk'))->delete($previousImage);
+            if (isset($previousImage) && $previousImage !== $business->image) {
+                $business->deleteImageIfUnused($previousImage);
             }
 
             if ($this->canEditFoodPhotos()) {

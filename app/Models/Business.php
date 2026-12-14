@@ -18,6 +18,8 @@ class Business extends Model
     /** @use HasFactory<Factory<Business>> */
     use Billable, HasFactory;
 
+    public const DEFAULT_IMAGE_PATH = 'images/default_image_for_businesses.jpeg';
+
     protected $fillable = [
         'user_id',
         'name',
@@ -148,9 +150,7 @@ class Business extends Model
 
             Storage::disk('public')->delete($paths);
 
-            if (filled($business->image) && ! str_starts_with($business->image, 'http')) {
-                Storage::disk(config('filesystems.business_image_disk'))->delete($business->image);
-            }
+            $business->deleteImageIfUnused($business->image);
         });
     }
 
@@ -273,9 +273,26 @@ class Business extends Model
 
     public function imageUrl(): ?string
     {
+        if ($this->image === self::DEFAULT_IMAGE_PATH) {
+            return asset(self::DEFAULT_IMAGE_PATH);
+        }
+
         return filled($this->image)
             ? Storage::disk(config('filesystems.business_image_disk'))->url($this->image)
             : null;
+    }
+
+    public function deleteImageIfUnused(?string $path): void
+    {
+        if (blank($path) || $path === self::DEFAULT_IMAGE_PATH || str_starts_with($path, 'http')) {
+            return;
+        }
+
+        if (static::query()->where('image', $path)->whereKeyNot($this->getKey())->exists()) {
+            return;
+        }
+
+        Storage::disk(config('filesystems.business_image_disk'))->delete($path);
     }
 
     /**

@@ -35,12 +35,29 @@ class AdminUserPlanService
         DB::transaction(function () use ($user, $tier): void {
             $user->forceFill(['complimentary_plan_tier' => $tier])->save();
 
+            $this->applyComplimentaryPlanTo($user);
+        });
+    }
+
+    public function remove(User $user): void
+    {
+        if ($user->is_admin) {
+            throw new HttpException(422, 'Admin accounts already have unrestricted access.');
+        }
+
+        if (SubscriptionGating::complimentaryTier($user) === SubscriptionGating::TIER_FREE) {
+            throw new HttpException(409, "{$user->name} has no complimentary tier to remove.");
+        }
+
+        DB::transaction(function () use ($user): void {
+            $user->forceFill(['complimentary_plan_tier' => null])->save();
+
             $user->businesses()
-                ->where('is_verified', true)
+                ->whereNull('billing_cycle')
+                ->whereDoesntHave('subscriptions')
                 ->update([
-                    'subscription_tier' => $tier,
+                    'subscription_tier' => SubscriptionGating::TIER_FREE,
                     'subscription_status' => 'active',
-                    'billing_cycle' => null,
                     'subscription_ends_at' => null,
                 ]);
         });
@@ -56,6 +73,8 @@ class AdminUserPlanService
 
         $user->businesses()
             ->where('is_verified', true)
+            ->whereNull('billing_cycle')
+            ->whereDoesntHave('subscriptions')
             ->update([
                 'subscription_tier' => $tier,
                 'subscription_status' => 'active',

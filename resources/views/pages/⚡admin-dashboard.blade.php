@@ -307,6 +307,14 @@ class extends Component
         session()->flash('status', 'Complimentary plan access granted successfully.');
     }
 
+    public function removeUserTier(int $userId, AdminUserPlanService $plans): void
+    {
+        abort_unless(Auth::user()->is_super_admin, 403);
+
+        $plans->remove(User::findOrFail($userId));
+        session()->flash('status', 'Complimentary plan access removed. Paid subscriptions have not been changed.');
+    }
+
     public function makeSuperAdmin(int $userId): void
     {
         abort_unless(Auth::user()->is_super_admin, 403);
@@ -852,6 +860,19 @@ class extends Component
                                                         <i class="fa-solid fa-pen"></i>
                                                     </button>
                                                     @if (Auth::user()->is_super_admin)
+                                                        @if (! $user->is_admin && SubscriptionGating::complimentaryTier($user) !== SubscriptionGating::TIER_FREE)
+                                                            <button
+                                                                type="button"
+                                                                wire:click="removeUserTier({{ $user->id }})"
+                                                                data-toastr-confirm="Remove {{ $user->name }}'s complimentary tier? Complimentary features and listing limits will revert to their paid plan, or Free if none. Paid subscriptions will not be changed."
+                                                                data-toastr-type="warning"
+                                                                data-toastr-confirm-label="Remove Tier"
+                                                                class="rounded-lg bg-red-600 px-3 py-1.5 text-xs font-bold text-white hover:bg-red-500 transition"
+                                                                title="Remove complimentary tier"
+                                                            >
+                                                                Remove Tier
+                                                            </button>
+                                                        @endif
                                                         @if ($userTier === SubscriptionGating::TIER_FREE)
                                                             <button
                                                                 type="button"

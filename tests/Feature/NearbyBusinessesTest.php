@@ -97,6 +97,23 @@ it('filters by distance in miles', function () {
         ->assertSee('Chicago Shop');
 });
 
+it('shows only filtered businesses with coordinates in map view and keeps list view available', function () {
+    Livewire::test('business-list')
+        ->call('showMap')
+        ->assertSet('displayMode', 'map')
+        ->assertSeeHtml('data-directory-map')
+        ->assertSeeHtml('data-map-marker-count="3"')
+        ->call('setLocation', 33.7490, -84.3880)
+        ->set('distance', '10')
+        ->assertSeeHtml('data-map-marker-count="1"')
+        ->assertSee('Decatur Shop')
+        ->assertDontSee('Macon Shop')
+        ->call('showList')
+        ->assertSet('displayMode', 'list')
+        ->assertDontSeeHtml('data-directory-map')
+        ->assertSeeHtml('data-directory-view="list"');
+});
+
 it('defaults guests to any distance and allows them to choose 5 miles', function () {
     nearbyListing('Midtown Shop', 33.7800, -84.3830);
 
@@ -229,6 +246,24 @@ it('matches a zip code search to listings in that zip\'s city', function () {
         ->assertSee('Decatur Shop')
         ->assertDontSee('Macon Shop');
 });
+
+it('searches by state name or abbreviation without matching unrelated address text', function (string $search) {
+    nearbyListing('Houston Store', 29.7604, -95.3698)
+        ->update(['city' => 'Houston', 'state' => 'TX']);
+    nearbyListing('Legacy Texas Store', 30.2672, -97.7431)
+        ->update(['location' => 'Austin, TX']);
+    nearbyListing('Wrong State Store', 33.7490, -84.3880)
+        ->update(['city' => 'Atlanta', 'state' => 'GA', 'address' => '123 Texas Avenue']);
+
+    Livewire::test('business-list')
+        ->set('location', $search)
+        ->assertSee('Houston Store')
+        ->assertSee('Legacy Texas Store')
+        ->assertDontSee('Wrong State Store')
+        ->assertDontSee('Decatur Shop')
+        ->call('showMap')
+        ->assertSeeHtml('data-map-marker-count="2"');
+})->with(['TX', ' tx ', 'Texas', 'tExAs']);
 
 it('measures the distance filter from a typed zip code', function () {
     $geocoder = $this->mock(Geocoder::class);

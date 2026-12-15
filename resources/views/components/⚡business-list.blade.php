@@ -55,6 +55,8 @@ new class extends Component
     #[Url(as: 'video')]
     public bool $hasVideo = false;
 
+    public string $displayMode = 'list';
+
     public array $categories = ['All', ...Business::CATEGORIES];
 
     #[Computed]
@@ -130,9 +132,24 @@ new class extends Component
             $raw = trim($this->location);
             $term = '%'.$raw.'%';
             $city = app(Geocoder::class)->cityForZip($raw);
+            $states = config('us-states');
+            $state = array_key_exists(strtoupper($raw), $states)
+                ? strtoupper($raw)
+                : array_search(strtolower($raw), array_map('strtolower', $states), true);
 
-            $query->where(function ($q) use ($term, $raw, $city) {
+            $query->where(function ($q) use ($term, $raw, $city, $state, $states) {
+                if ($state !== false) {
+                    $q->whereRaw('UPPER(state) = ?', [$state])
+                        ->orWhereRaw('LOWER(state) = ?', [strtolower($states[$state])])
+                        ->orWhereRaw('UPPER(location) LIKE ?', ['%, '.$state])
+                        ->orWhereRaw('LOWER(location) LIKE ?', ['%, '.strtolower($states[$state])]);
+
+                    return;
+                }
+
                 $q->where('location', 'like', $term)
+                    ->orWhere('city', 'like', $term)
+                    ->orWhere('state', 'like', $term)
                     ->orWhere('address', 'like', $term)
                     ->orWhere('address_unit', 'like', $term)
                     ->orWhere('zip', $raw);
@@ -156,6 +173,41 @@ new class extends Component
         }
 
         return $query->orderedByTier($this->sortVal)->paginate(6);
+    }
+
+    /**
+     * @return list<array{name: string, category: string, latitude: float, longitude: float, location: string, distance: string|null, profileUrl: string|null}>
+     */
+    #[Computed]
+    public function mapMarkers(): array
+    {
+        return $this->businesses->getCollection()
+            ->filter(fn (Business $business): bool => $business->latitude !== null && $business->longitude !== null)
+            ->map(fn (Business $business): array => [
+                'name' => $business->name,
+                'category' => $business->category,
+                'latitude' => $business->latitude,
+                'longitude' => $business->longitude,
+                'location' => $business->location,
+                'distance' => $business->distance_miles === null
+                    ? null
+                    : number_format((float) $business->distance_miles, 1).' mi away',
+                'profileUrl' => $business->is_verified || ! $business->is_claimed
+                    ? route('businesses.show', $business)
+                    : null,
+            ])
+            ->values()
+            ->all();
+    }
+
+    public function showList(): void
+    {
+        $this->displayMode = 'list';
+    }
+
+    public function showMap(): void
+    {
+        $this->displayMode = 'map';
     }
 
     /** A typed zip code is the distance origin when a radius is chosen. */
@@ -333,16 +385,8 @@ new class extends Component
                 class="w-full pl-11 pr-4 py-3 bg-slate-50 md:bg-transparent rounded-xl text-sm focus:outline-none focus:ring-2 focus:ring-amber-500/50">
         </div>
         <div class="md:col-span-4 relative flex items-center border-t md:border-t-0 md:border-l border-slate-200 pt-2 md:pt-0">
-            <button
-                type="button"
-                @click="locate()"
-                class="absolute left-4 text-slate-400 hover:text-amber-600 transition-colors focus:outline-none"
-                :title="busy ? 'Detecting location...' : 'Use my current location'"
-            >
-                <i :class="busy ? 'fa-solid fa-spinner fa-spin text-amber-500' : 'fa-solid fa-location-crosshairs'" class="text-sm"></i>
-            </button>
-            <input type="text" wire:model.live.debounce.300ms="location" placeholder="City or Zip Code"
-                class="w-full pl-11 pr-4 py-3 bg-slate-50 md:bg-transparent rounded-xl text-sm focus:outline-none focus:ring-2 focus:ring-amber-500/50">
+            <input type="text" wire:model.live.debounce.300ms="location" placeholder="City, State or Zip Code"
+                class="w-full px-4 py-3 bg-slate-50 md:bg-transparent rounded-xl text-sm focus:outline-none focus:ring-2 focus:ring-amber-500/50">
         </div>
         <div class="md:col-span-3">
             <div class="w-full h-full min-h-12 bg-slate-900 text-white font-semibold rounded-xl text-sm flex items-center justify-center space-x-2">
@@ -365,7 +409,7 @@ new class extends Component
     </div>
 
     {{-- Filter Header --}}
-    <div class="flex flex-col md:flex-row md:items-center justify-between gap-4 mb-8 pb-4 border-b border-slate-200">
+    <div class="mb-8 flex flex-col gap-3 border-b border-slate-200 pb-4">
         <div>
             <h2 class="text-xl font-bold text-slate-900">
                 @if($category !== 'All') {{ $category }} Businesses @else All Local Businesses @endif
@@ -373,20 +417,20 @@ new class extends Component
             <p class="text-xs text-slate-500 mt-1">@if ($this->businesses->total() >= 25) Showing {{ $this->businesses->count() }} of {{ $this->businesses->total() }} businesses @else Explore Verified Local Businesses @endif</p>
         </div>
 
-        <div class="flex flex-wrap items-center gap-3">
-            <label class="inline-flex items-center gap-1 text-xs font-semibold text-slate-600"><input type="checkbox" wire:model.live="hasPerk" class="rounded border-slate-300 text-amber-600"> Has Community Perk</label>
-            <label class="inline-flex items-center gap-1 text-xs font-semibold text-slate-600"><input type="checkbox" wire:model.live="hasVideo" class="rounded border-slate-300 text-amber-600"> Has Video</label>
+        <div class="flex min-w-0 flex-wrap items-center gap-2 lg:flex-nowrap" data-directory-filters>
+            <label class="inline-flex shrink-0 items-center gap-1 whitespace-nowrap text-[11px] font-semibold text-slate-600"><input type="checkbox" wire:model.live="hasPerk" class="rounded border-slate-300 text-amber-600"> Has Community Perk</label>
+            <label class="inline-flex shrink-0 items-center gap-1 whitespace-nowrap text-[11px] font-semibold text-slate-600"><input type="checkbox" wire:model.live="hasVideo" class="rounded border-slate-300 text-amber-600"> Has Video</label>
             @if ($category === 'Dining & Food')
-                <label for="parking-select" class="text-xs font-semibold text-slate-500"><i class="fa-solid fa-square-parking mr-1 text-amber-600"></i>Parking:</label>
-                <select id="parking-select" wire:model.live="parking" class="bg-white border border-slate-200 text-slate-700 text-xs rounded-xl px-3 py-2 focus:ring-2 focus:ring-amber-500 focus:outline-none">
+                <label for="parking-select" class="shrink-0 whitespace-nowrap text-xs font-semibold text-slate-500"><i class="fa-solid fa-square-parking mr-1 text-amber-600"></i>Parking:</label>
+                <select id="parking-select" wire:model.live="parking" class="w-24 min-w-0 rounded-lg border border-slate-200 bg-white px-1.5 py-1.5 text-[11px]! text-slate-700 focus:outline-none focus:ring-2 focus:ring-amber-500">
                     <option value="any">Any</option>
                     <option value="yes">Free parking</option>
                     <option value="no">No free parking</option>
                 </select>
             @endif
             @if ($category === 'Insurance')
-                <label for="insurance-type-select" class="text-xs font-semibold text-slate-500"><i class="fa-solid fa-shield-halved mr-1 text-amber-600"></i>Type:</label>
-                <select id="insurance-type-select" wire:model.live="insuranceType" class="bg-white border border-slate-200 text-slate-700 text-xs rounded-xl px-3 py-2 focus:ring-2 focus:ring-amber-500 focus:outline-none">
+                <label for="insurance-type-select" class="shrink-0 whitespace-nowrap text-xs font-semibold text-slate-500"><i class="fa-solid fa-shield-halved mr-1 text-amber-600"></i>Type:</label>
+                <select id="insurance-type-select" wire:model.live="insuranceType" class="w-24 min-w-0 rounded-lg border border-slate-200 bg-white px-1.5 py-1.5 text-[11px]! text-slate-700 focus:outline-none focus:ring-2 focus:ring-amber-500">
                     <option value="any">All types</option>
                     @foreach (Business::INSURANCE_TYPES as $key => $label)
                         <option value="{{ $key }}">{{ $label }}</option>
@@ -395,40 +439,42 @@ new class extends Component
             @endif
             @if ($category !== 'All' || trim($search) !== '' || trim($location) !== '' || $hasPerk || $hasVideo)
                 <button type="button" wire:click="resetFilters"
-                        class="px-3 py-2 rounded-xl text-xs font-semibold border border-slate-200 text-slate-600 hover:bg-amber-50 hover:text-slate-900 transition">
+                        class="shrink-0 whitespace-nowrap rounded-lg border border-slate-200 px-2 py-1.5 text-[11px]! font-semibold text-slate-600 transition hover:bg-amber-50 hover:text-slate-900">
                     <i class="fa-solid fa-xmark mr-1"></i> Clear Filters
                 </button>
             @endif
-            <div class="flex items-center space-x-2" data-near-me>
-                <label for="distance-select" class="text-xs font-semibold text-slate-500"><i class="fa-solid fa-location-crosshairs mr-1 text-amber-600"></i>Distance:</label>
+            <div class="flex flex-nowrap items-center gap-1.5 whitespace-nowrap" data-near-me>
+                <label for="distance-select" class="shrink-0 text-[11px] font-semibold text-slate-500"><i class="fa-solid fa-location-crosshairs mr-1 text-amber-600"></i>Distance:</label>
                 <select id="distance-select" wire:model.live="distance" @change="if ($event.target.value !== 'any' && $wire.userLat === null && ! /^\d{5}$/.test($wire.location.trim())) locate()"
-                        class="bg-white border border-slate-200 text-slate-700 text-xs rounded-xl px-3 py-2 focus:ring-2 focus:ring-amber-500 focus:outline-none">
+                        class="w-28 min-w-0 rounded-lg border border-slate-200 bg-white px-1.5 py-1.5 text-[11px]! text-slate-700 focus:outline-none focus:ring-2 focus:ring-amber-500">
                     <option value="any">Any distance</option>
                     @foreach ($this::DISTANCES as $miles)
                         <option value="{{ $miles }}">Within {{ $miles }} miles</option>
                     @endforeach
                 </select>
                 @if ($this->hasLocation())
-                    <button type="button" wire:click="clearLocation" class="text-xs font-semibold text-slate-500 hover:text-slate-800" title="Stop using my location" data-clear-location>
+                    <button type="button" wire:click="clearLocation" class="shrink-0 text-xs font-semibold text-slate-500 hover:text-slate-800" title="Stop using my location" data-clear-location>
                         <i class="fa-solid fa-xmark"></i>
                     </button>
                 @else
-                    <button type="button" @click="locate()" class="px-3 py-2 rounded-xl text-xs font-semibold border border-slate-200 text-slate-700 hover:bg-amber-50 transition" data-use-location>
-                        <i class="fa-solid fa-location-dot mr-1 text-amber-600"></i><span x-text="busy ? 'Locating…' : 'Use my location'"></span>
+                    <button type="button" @click="locate()" class="shrink-0 rounded-lg border border-slate-200 px-2 py-1.5 text-[11px]! font-semibold text-slate-700 transition hover:bg-amber-50" aria-label="Use my current location" title="Use my current location" data-use-location>
+                        <i class="fa-solid fa-location-dot text-amber-600" :class="{ 'animate-pulse': busy }" aria-hidden="true"></i>
                     </button>
                 @endif
-                <span x-show="error" x-text="error" x-cloak class="text-[11px] text-red-600"></span>
             </div>
-            <label for="sort-select" class="text-xs font-semibold text-slate-500">Sort By:</label>
-            <select id="sort-select" wire:model.live="sortVal" class="bg-white border border-slate-200 text-slate-700 text-xs rounded-xl px-3 py-2 focus:ring-2 focus:ring-amber-500 focus:outline-none">
-                <option value="featured">Featured First</option>
-                @if ($this->hasLocation())
-                    <option value="nearest">Nearest (Featured First)</option>
-                @endif
-                <option value="rating">Highest Rated (Featured First)</option>
-                <option value="name">Name A-Z (Featured First)</option>
-            </select>
+            <div class="flex min-w-0 flex-nowrap items-center gap-1.5 whitespace-nowrap">
+                <label for="sort-select" class="shrink-0 text-[11px] font-semibold text-slate-500">Sort By:</label>
+                <select id="sort-select" wire:model.live="sortVal" class="w-48 min-w-0 rounded-lg border border-slate-200 bg-white px-1.5 py-1.5 text-[11px]! text-slate-700 focus:outline-none focus:ring-2 focus:ring-amber-500">
+                    <option value="featured">Featured First</option>
+                    @if ($this->hasLocation())
+                        <option value="nearest">Nearest (Featured First)</option>
+                    @endif
+                    <option value="rating">Highest Rated (Featured First)</option>
+                    <option value="name">Name A-Z (Featured First)</option>
+                </select>
+            </div>
         </div>
+        <p x-show="error" x-text="error" x-cloak role="status" class="text-[11px] text-red-600"></p>
     </div>
 
     {{-- Saved filter, nothing saved yet --}}
@@ -443,10 +489,65 @@ new class extends Component
         </div>
     @endif
 
+    @if ($this->businesses->count() > 0)
+        <div class="mb-4 flex justify-end" role="group" aria-label="Directory view">
+            <button
+                type="button"
+                wire:click="showList"
+                aria-pressed="{{ $displayMode === 'list' ? 'true' : 'false' }}"
+                class="inline-flex items-center gap-2 rounded-l-xl border border-slate-200 px-3 py-2 text-xs font-semibold transition {{ $displayMode === 'list' ? 'bg-slate-900 text-white' : 'bg-white text-slate-600 hover:bg-amber-50' }}"
+                data-directory-view="list"
+            >
+                <i class="fa-solid fa-list" aria-hidden="true"></i>
+                List
+            </button>
+            <button
+                type="button"
+                wire:click="showMap"
+                aria-pressed="{{ $displayMode === 'map' ? 'true' : 'false' }}"
+                class="inline-flex items-center gap-2 rounded-r-xl border-y border-r border-slate-200 px-3 py-2 text-xs font-semibold transition {{ $displayMode === 'map' ? 'bg-slate-900 text-white' : 'bg-white text-slate-600 hover:bg-amber-50' }}"
+                data-directory-view="map"
+            >
+                <i class="fa-solid fa-map-location-dot" aria-hidden="true"></i>
+                Map
+            </button>
+        </div>
+    @endif
+
     {{-- Directory Grid --}}
     @if ($this->businesses->count() > 0)
-        <div class="grid grid-cols-1 md:grid-cols-2 lg:grid-cols-3 gap-4" wire:loading.class="opacity-50">
-            @foreach ($this->businesses as $business)
+        @if ($displayMode === 'map')
+            @if (count($this->mapMarkers) > 0)
+                <section
+                    x-data="directoryMap"
+                    data-directory-map
+                    data-map-marker-count="{{ count($this->mapMarkers) }}"
+                    data-map-markers="{{ json_encode($this->mapMarkers, JSON_HEX_TAG | JSON_HEX_APOS | JSON_HEX_AMP | JSON_HEX_QUOT) }}"
+                    aria-label="Map of businesses on this page"
+                    class="overflow-hidden rounded-2xl border border-slate-200 bg-white shadow-sm"
+                >
+                    <div
+                        x-ref="map"
+                        wire:ignore
+                        class="h-[55vh] min-h-80 w-full sm:h-[32rem]"
+                        role="region"
+                        aria-label="Interactive business map"
+                    ></div>
+                    <p class="border-t border-slate-100 px-4 py-2 text-xs text-slate-500">
+                        Map shows businesses with saved locations on this results page. Map tiles © OpenStreetMap contributors.
+                    </p>
+                </section>
+            @else
+                <div class="rounded-2xl border border-dashed border-slate-300 bg-white px-6 py-12 text-center" data-directory-map-empty>
+                    <i class="fa-solid fa-map-location-dot mb-3 text-2xl text-amber-600" aria-hidden="true"></i>
+                    <h3 class="font-bold text-slate-800">No mappable businesses on this page</h3>
+                    <p class="mt-1 text-sm text-slate-500">These listings don't have saved map coordinates yet. Try another results page or switch back to the list.</p>
+                    <button type="button" wire:click="showList" class="mt-4 rounded-lg bg-slate-900 px-4 py-2 text-xs font-semibold text-white hover:bg-slate-800">Return to list</button>
+                </div>
+            @endif
+        @else
+            <div class="grid grid-cols-1 gap-4 md:grid-cols-2 lg:grid-cols-3" wire:loading.class="opacity-50">
+                @foreach ($this->businesses as $business)
                 <div
                     wire:key="business-{{ $business->id }}"
                     @php
@@ -688,8 +789,9 @@ new class extends Component
                         </div>
                     </div>
                 </div>
-            @endforeach
-        </div>
+                @endforeach
+            </div>
+        @endif
 
         @if ($this->businesses->hasPages())
             <nav class="mt-6 flex justify-center" aria-label="Business directory pagination">

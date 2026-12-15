@@ -1,3 +1,6 @@
+import L from 'leaflet';
+import 'leaflet/dist/leaflet.css';
+
 class ToastrManager {
     constructor() {
         this.region = document.createElement('div');
@@ -250,6 +253,91 @@ document.addEventListener('alpine:init', () => {
             localStorage.setItem('noir_theme', this.dark ? 'dark' : 'light');
         },
     });
+
+    Alpine.data('directoryMap', () => ({
+        init() {
+            this.$el._directoryMap = L.map(this.$refs.map, { scrollWheelZoom: false });
+            L.tileLayer('https://{s}.tile.openstreetmap.org/{z}/{x}/{y}.png', {
+                maxZoom: 19,
+                attribution: '&copy; <a href="https://www.openstreetmap.org/copyright">OpenStreetMap</a> contributors',
+            }).addTo(this.$el._directoryMap);
+            this.$el._directoryMapMarkers = L.featureGroup().addTo(this.$el._directoryMap);
+            this.$el._directoryMapObserver = new MutationObserver(() => this.updateMarkers());
+            this.$el._directoryMapObserver.observe(this.$el, {
+                attributes: true,
+                attributeFilter: ['data-map-markers'],
+            });
+            this.updateMarkers();
+        },
+
+        destroy() {
+            this.$el._directoryMapObserver?.disconnect();
+            this.$el._directoryMap?.remove();
+        },
+
+        updateMarkers() {
+            const markers = JSON.parse(this.$el.dataset.mapMarkers || '[]');
+            const map = this.$el._directoryMap;
+            const markerLayer = this.$el._directoryMapMarkers;
+            markerLayer.clearLayers();
+
+            markers.forEach((business) => {
+                const latitude = Number(business.latitude);
+                const longitude = Number(business.longitude);
+                if (!Number.isFinite(latitude) || !Number.isFinite(longitude)
+                    || latitude < -90 || latitude > 90 || longitude < -180 || longitude > 180) {
+                    return;
+                }
+
+                L.circleMarker([latitude, longitude], {
+                    radius: 8,
+                    color: '#92400e',
+                    fillColor: '#f59e0b',
+                    fillOpacity: 0.9,
+                    weight: 2,
+                })
+                    .bindPopup(this.popupFor(business))
+                    .addTo(markerLayer);
+            });
+
+            const bounds = markerLayer.getBounds();
+            if (!bounds.isValid()) {
+                return;
+            }
+
+            if (markerLayer.getLayers().length === 1) {
+                map.setView(bounds.getCenter(), 13);
+                return;
+            }
+
+            map.fitBounds(bounds, { padding: [32, 32], maxZoom: 13 });
+        },
+
+        popupFor(business) {
+            const content = document.createElement('div');
+            const name = document.createElement('p');
+            name.className = 'font-semibold text-slate-900';
+            name.textContent = business.name;
+            content.append(name);
+
+            const details = document.createElement('p');
+            details.className = 'mt-1 text-xs text-slate-600';
+            details.textContent = [business.category, business.location, business.distance]
+                .filter(Boolean)
+                .join(' · ');
+            content.append(details);
+
+            if (business.profileUrl) {
+                const link = document.createElement('a');
+                link.className = 'mt-2 inline-block text-xs font-semibold text-amber-700 hover:underline';
+                link.href = business.profileUrl;
+                link.textContent = 'View business profile';
+                content.append(link);
+            }
+
+            return content;
+        },
+    }));
 
 
     Alpine.data('nearMe', (options = {}) => ({

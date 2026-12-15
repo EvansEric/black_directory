@@ -705,7 +705,7 @@ new class extends Component
                         <select wire:model="state"
                                 class="w-full px-3 py-2.5 rounded-xl border border-slate-200 text-sm focus:ring-2 focus:ring-amber-500 focus:outline-none">
                             <option value="">--</option>
-                            @foreach (['AL','AK','AZ','AR','CA','CO','CT','DE','DC','FL','GA','HI','ID','IL','IN','IA','KS','KY','LA','ME','MD','MA','MI','MN','MS','MO','MT','NE','NV','NH','NJ','NM','NY','NC','ND','OH','OK','OR','PA','RI','SC','SD','TN','TX','UT','VT','VA','WA','WV','WI','WY'] as $abbr)
+                            @foreach (array_keys(config('us-states')) as $abbr)
                                 <option value="{{ $abbr }}">{{ $abbr }}</option>
                             @endforeach
                         </select>

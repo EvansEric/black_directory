@@ -850,7 +850,7 @@ class extends Component
                                             </td>
                                             <td class="px-6 py-4 text-sm text-slate-600">{{ $user->created_at->format('M j, Y') }}</td>
                                             <td class="px-6 py-4 text-right">
-                                                <div class="flex gap-2 justify-end flex-wrap">
+                                                <div class="flex flex-nowrap gap-2 justify-end">
                                                     <button
                                                         type="button"
                                                         wire:click="openEditUserModal({{ $user->id }})"

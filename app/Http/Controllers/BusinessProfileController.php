@@ -3,13 +3,14 @@
 namespace App\Http\Controllers;
 
 use App\Models\Business;
+use App\Services\BusinessAnalytics;
 use Illuminate\Http\RedirectResponse;
 use Illuminate\Http\Request;
 use Illuminate\View\View;
 
 class BusinessProfileController extends Controller
 {
-    public function __invoke(Request $request, Business $business): View|RedirectResponse
+    public function __invoke(Request $request, Business $business, BusinessAnalytics $analytics): View|RedirectResponse
     {
         abort_unless($business->is_verified || ! $business->is_claimed, 404);
 
@@ -18,6 +19,7 @@ class BusinessProfileController extends Controller
         }
 
         $business->load('user')->loadCount('reviews')->loadAvg('reviews', 'rating');
+        $analytics->record($business, 'profile_views', $request);
 
         return view('businesses.show', ['business' => $business]);
     }

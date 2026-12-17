@@ -3,8 +3,10 @@
 namespace App\Http\Controllers;
 
 use App\Models\Business;
+use App\Services\BusinessAnalytics;
 use App\Services\BusinessVCardGenerator;
 use App\Services\QrCodeGenerator;
+use Illuminate\Http\Request;
 use Illuminate\View\View;
 
 class BusinessCardController extends Controller
@@ -13,10 +15,13 @@ class BusinessCardController extends Controller
         Business $business,
         BusinessVCardGenerator $vCardGenerator,
         QrCodeGenerator $qrCodeGenerator,
+        Request $request,
+        BusinessAnalytics $analytics,
     ): View {
         abort_unless($business->is_verified && $business->canAccessVCard(), 404);
 
         $business->load('user');
+        $analytics->record($business, 'profile_views', $request);
 
         return view('businesses.card', [
             'business' => $business,

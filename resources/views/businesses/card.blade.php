@@ -4,7 +4,9 @@
         $description = \Illuminate\Support\Str::limit(app(\App\Services\BusinessDescription::class)->plainText($business), 240);
     @endphp
     <main class="flex min-h-screen w-full items-center justify-center bg-slate-950/95 sm:px-4 sm:py-8">
-        <article class="min-h-screen w-full max-w-lg overflow-hidden bg-white shadow-2xl sm:min-h-0 sm:rounded-[2.5rem]" data-virtual-business-card>
+        <article class="min-h-screen w-full max-w-lg overflow-hidden bg-white shadow-2xl sm:min-h-0 sm:rounded-[2.5rem]" data-virtual-business-card
+            data-business-analytics="{{ route('businesses.engagement', $business) }}"
+            data-business-website="{{ $business->websiteLink() === $business->website ? $business->website : '' }}">
             <section class="relative overflow-hidden bg-[#17614d] px-6 pb-24 pt-12 text-center text-white sm:pt-14">
                 <div class="pointer-events-none absolute -left-20 top-24 h-52 w-52 rounded-full border-[36px] border-white/5"></div>
                 <div class="pointer-events-none absolute -right-28 -top-12 h-72 w-72 rounded-full bg-white/5"></div>

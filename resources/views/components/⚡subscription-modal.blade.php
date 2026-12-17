@@ -433,6 +433,10 @@ new class extends Component
                             <span>Priority Search Placement</span>
                         </li>
                         <li class="flex items-center gap-2">
+                            <i class="fa-solid fa-chart-line text-amber-500 text-xs" aria-hidden="true"></i>
+                            <span>30-Day Business Analytics</span>
+                        </li>
+                        <li class="flex items-center gap-2">
                             <i class="fa-solid fa-check text-amber-500 text-xs"></i>
                             <span>Featured in Search Results with a Featured Badge</span>
                         </li>

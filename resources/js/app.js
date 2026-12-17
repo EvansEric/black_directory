@@ -135,6 +135,53 @@ const customPageChannel = typeof BroadcastChannel === 'undefined'
 
 window.toastr = toastr;
 
+const trackBusinessClick = (event) => {
+    if ((event.type === 'auxclick' && event.button !== 1) || event.defaultPrevented) {
+        return;
+    }
+
+    const link = event.target instanceof Element ? event.target.closest('a') : null;
+    const business = link?.closest('[data-business-analytics]');
+    if (!link || !business) {
+        return;
+    }
+
+    const website = business.dataset.businessWebsite;
+    const metric = link.protocol === 'tel:'
+        ? 'call_clicks'
+        : website && link.href === new URL(website, document.baseURI).href
+            ? 'website_clicks'
+            : null;
+    if (!metric) {
+        return;
+    }
+
+    const token = document.querySelector('meta[name="csrf-token"]')?.content;
+    if (!token) {
+        console.error('Business engagement could not be recorded: CSRF token is unavailable.');
+        return;
+    }
+
+    fetch(business.dataset.businessAnalytics, {
+        method: 'POST',
+        credentials: 'same-origin',
+        keepalive: true,
+        headers: {
+            'Content-Type': 'application/json',
+            Accept: 'application/json',
+            'X-CSRF-TOKEN': token,
+        },
+        body: JSON.stringify({ metric }),
+    }).then((response) => {
+        if (!response.ok) {
+            console.error(`Business engagement could not be recorded (${response.status}).`);
+        }
+    }).catch((error) => console.error('Business engagement could not be recorded.', error));
+};
+
+document.addEventListener('click', trackBusinessClick, true);
+document.addEventListener('auxclick', trackBusinessClick, true);
+
 const recaptchaToken = (action) => new Promise((resolve, reject) => {
     const waitForRecaptcha = (attempt = 0) => {
         if (window.grecaptcha?.execute && window.noirRecaptchaSiteKey) {

@@ -192,7 +192,12 @@ class SeoMetadata
     {
         $items = [
             ['@type' => 'ListItem', 'position' => 1, 'name' => config('seo.name'), 'item' => route('home')],
-            ['@type' => 'ListItem', 'position' => 2, 'name' => $business->category],
+            [
+                '@type' => 'ListItem',
+                'position' => 2,
+                'name' => $business->category,
+                'item' => route('home', ['category' => $business->category]),
+            ],
         ];
 
         if ($request->routeIs('reviews.index')) {

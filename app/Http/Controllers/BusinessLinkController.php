@@ -3,9 +3,11 @@
 namespace App\Http\Controllers;
 
 use App\Models\Business;
+use App\Services\BusinessAnalytics;
 use App\Services\CustomPageContent;
 use App\Services\CustomPageSanitizer;
 use Illuminate\Http\RedirectResponse;
+use Illuminate\Http\Request;
 use Illuminate\View\View;
 
 class BusinessLinkController extends Controller
@@ -17,6 +19,8 @@ class BusinessLinkController extends Controller
         string $slug,
         CustomPageContent $content,
         CustomPageSanitizer $sanitizer,
+        Request $request,
+        BusinessAnalytics $analytics,
     ): RedirectResponse|View {
         $business = Business::query()->where('custom_slug', $slug)->where('is_verified', true)->first();
 
@@ -26,6 +30,7 @@ class BusinessLinkController extends Controller
             $page = $content->forBusiness($business);
             $page['custom_html'] = $sanitizer->sanitize((string) $page['custom_html']);
             $business->loadCount('reviews')->loadAvg('reviews', 'rating');
+            $analytics->record($business, 'profile_views', $request);
 
             return view('businesses.custom-page', [
                 'business' => $business,
@@ -34,6 +39,8 @@ class BusinessLinkController extends Controller
         }
 
         abort_unless(filled($business->website), 404);
+
+        $analytics->record($business, 'website_clicks', $request);
 
         return redirect()->away($business->website);
     }

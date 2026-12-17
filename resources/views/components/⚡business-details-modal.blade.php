@@ -1,6 +1,7 @@
 <?php
 
 use App\Models\Business;
+use App\Services\BusinessAnalytics;
 use App\Services\GoogleMapsEmbed;
 use Illuminate\Support\Facades\Auth;
 use Livewire\Attributes\On;
@@ -11,9 +12,10 @@ new class extends Component
     public ?Business $business = null;
 
     #[On('open-business-details')]
-    public function open(int $businessId): void
+    public function open(int $businessId, BusinessAnalytics $analytics): void
     {
         $this->business = Business::query()->visibleTo(Auth::user())->findOrFail($businessId);
+        $analytics->record($this->business, 'profile_views', request());
 
         $this->dispatch('show-business-details');
     }
@@ -50,6 +52,8 @@ new class extends Component
             role="dialog"
             aria-modal="true"
             aria-label="{{ $business->name }} details"
+            data-business-analytics="{{ route('businesses.engagement', $business) }}"
+            data-business-website="{{ $business->websiteLink() === $business->website ? $business->website : '' }}"
             class="relative w-full max-w-3xl overflow-hidden rounded-3xl bg-white shadow-2xl"
         >
             <button

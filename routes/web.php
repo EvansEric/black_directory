@@ -3,6 +3,7 @@
 use App\Http\Controllers\Admin\BusinessClaimController as AdminBusinessClaimController;
 use App\Http\Controllers\Admin\BusinessVerificationController;
 use App\Http\Controllers\Admin\ReviewVerificationController;
+use App\Http\Controllers\BusinessAnalyticsController;
 use App\Http\Controllers\BusinessCardController;
 use App\Http\Controllers\BusinessClaimController;
 use App\Http\Controllers\BusinessLinkController;
@@ -36,6 +37,8 @@ Route::livewire('/two-factor-challenge', 'pages::two-factor-challenge')
     ->name('two-factor.challenge');
 Route::get('/b/{slug}', BusinessLinkController::class)->where('slug', '[a-z0-9-]+')->name('business.link');
 Route::get('/businesses/{business}', BusinessProfileController::class)->name('businesses.show');
+Route::post('/businesses/{business}/engagement', [BusinessAnalyticsController::class, 'store'])
+    ->middleware('throttle:60,1')->name('businesses.engagement');
 Route::get('/businesses/{business}/claim', [BusinessClaimController::class, 'create'])->name('businesses.claim.create');
 Route::get('/businesses/{business}/card', BusinessCardController::class)->name('businesses.card');
 Route::get('/businesses/{business}/promo-qr', BusinessPromoQrController::class)->name('businesses.promo-qr');
@@ -59,6 +62,8 @@ Route::middleware('admin')->prefix('admin')->name('admin.')->group(function () {
 });
 
 Route::middleware('auth')->group(function () {
+    Route::get('/businesses/{business}/analytics', [BusinessAnalyticsController::class, 'show'])
+        ->name('businesses.analytics');
     Route::post('/businesses/{business}/claim', [BusinessClaimController::class, 'store'])
         ->middleware('throttle:5,1')->name('businesses.claim.store');
     Route::get('/email/verify', function (Request $request) {

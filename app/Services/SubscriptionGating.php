@@ -47,7 +47,7 @@ class SubscriptionGating
             'annual_price' => 95.90,
             'stripe_monthly_price_id' => 'price_pro_monthly',
             'stripe_annual_price_id' => 'price_pro_annual',
-            'features' => ['Up to 5 Business Listings', 'Priority Search Placement', 'Featured in Search Results with a Featured Badge', 'Custom Page Builder', 'Virtual Business Card with QR Code', 'All Standard Features'],
+            'features' => ['Up to 5 Business Listings', 'Priority Search Placement', 'Featured in Search Results with a Featured Badge', 'Custom Page Builder', 'Virtual Business Card with QR Code', '30-Day Business Analytics', 'All Standard Features'],
             'priority' => 2,
         ],
     ];
@@ -157,6 +157,15 @@ class SubscriptionGating
         return self::getEffectiveTier($listing) === self::TIER_PRO;
     }
 
+    public static function canAccessAnalytics(?Business $listing): bool
+    {
+        return $listing !== null
+            && $listing->is_claimed
+            && $listing->is_verified
+            && $listing->user !== null
+            && self::getOwnerTier($listing->user) === self::TIER_PRO;
+    }
+
     private static function hasStandardFeatures(?Business $listing): bool
     {
         if (! $listing || ! $listing->is_verified) {
@@ -207,6 +216,7 @@ class SubscriptionGating
             'food_photos' => self::canAccessFoodPhotos($listing),
             'custom_page' => self::canAccessCustomPage($listing),
             'vcard', 'v_card' => self::canAccessVCard($listing),
+            'analytics' => self::canAccessAnalytics($listing),
             'priority_search', 'priority' => self::canAccessPrioritySearch($listing),
             default => false,
         };

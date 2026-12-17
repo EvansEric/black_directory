@@ -110,9 +110,22 @@ it('publishes linked business profiles with accurate structured data and no fabr
         ->and($schema['geo']['latitude'])->toBe(33.749)
         ->and($schema)->not->toHaveKey('aggregateRating');
 
-    $this->get(route('reviews.index', $business))
+    $breadcrumbs = collect(seoGraph($response->getContent()))->firstWhere('@type', 'BreadcrumbList');
+    expect($breadcrumbs['itemListElement'][1]['item'])
+        ->toBe(route('home', ['category' => $business->category]));
+    foreach ($breadcrumbs['itemListElement'] as $item) {
+        expect($item)->toHaveKey('item');
+    }
+
+    $reviewResponse = $this->get(route('reviews.index', $business));
+    $reviewResponse
         ->assertOk()
         ->assertSee('<title>Reviews for '.$business->name.' | Noir Directory</title>', false);
+    $reviewBreadcrumbs = collect(seoGraph($reviewResponse->getContent()))
+        ->firstWhere('@type', 'BreadcrumbList');
+    foreach ($reviewBreadcrumbs['itemListElement'] as $item) {
+        expect($item)->toHaveKey('item');
+    }
 });
 
 it('includes suite details in the structured business address', function () {

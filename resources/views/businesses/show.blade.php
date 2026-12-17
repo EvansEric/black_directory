@@ -6,7 +6,9 @@
             <span aria-hidden="true"> / </span>
             <span class="text-slate-600">{{ $business->name }}</span>
         </nav>
-        <article class="rounded-2xl border border-slate-200 bg-white p-6 sm:p-8">
+        <article class="rounded-2xl border border-slate-200 bg-white p-6 sm:p-8"
+            data-business-analytics="{{ route('businesses.engagement', $business) }}"
+            data-business-website="{{ $business->websiteLink() === $business->website ? $business->website : '' }}">
             @if (! $business->is_claimed)
                 <div class="mb-6 rounded-xl border border-amber-200 bg-amber-50 p-4 text-sm text-slate-700">
                     Own this business? Claim this free profile to update your hours, photos, and videos.

@@ -2,6 +2,7 @@
 
 use App\Models\Business;
 use App\Models\User;
+use App\Services\BusinessAnalytics;
 use App\Services\Geocoder;
 use Illuminate\Support\Facades\Auth;
 use Livewire\Attributes\Computed;
@@ -293,7 +294,7 @@ new class extends Component
         return $user->savedBusinesses()->pluck('businesses.id')->all();
     }
 
-    public function toggleSaved(int $businessId): void
+    public function toggleSaved(int $businessId, BusinessAnalytics $analytics): void
     {
         if (! Auth::check()) {
             $this->dispatch('open-auth-modal', tab: 'login');
@@ -303,7 +304,11 @@ new class extends Component
 
         /** @var User $user */
         $user = Auth::user();
-        $user->savedBusinesses()->toggle(Business::query()->findOrFail($businessId)->getKey());
+        $business = Business::query()->visibleTo($user)->findOrFail($businessId);
+        $changes = $user->savedBusinesses()->toggle($business->getKey());
+        if ($changes['attached'] !== []) {
+            $analytics->record($business, 'saves', request());
+        }
 
         unset($this->savedIds, $this->businesses);
         $this->dispatch('favorites-updated');
@@ -550,6 +555,8 @@ new class extends Component
                 @foreach ($this->businesses as $business)
                 <div
                     wire:key="business-{{ $business->id }}"
+                    data-business-analytics="{{ route('businesses.engagement', $business) }}"
+                    data-business-website="{{ $business->websiteLink() === $business->website ? $business->website : '' }}"
                     @php
                         $foodPhotos = $business->availableFoodPhotos();
                         $foodPhotoUrls = array_map(fn (string $photo): string => asset('storage/'.$photo), $foodPhotos);

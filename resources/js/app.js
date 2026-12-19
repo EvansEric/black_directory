@@ -280,12 +280,23 @@ document.addEventListener('alpine:init', () => {
             this.recaptchaBusy = true;
 
             try {
-                const token = window.noirRecaptchaSiteKey
-                    ? await recaptchaToken(action)
-                    : '';
-                await this.$wire.call(method, token);
-            } catch (error) {
-                toastr.show(error.message || 'Verification could not be completed.', 'error');
+                let token = '';
+                if (window.noirRecaptchaSiteKey) {
+                    try {
+                        token = await recaptchaToken(action);
+                    } catch (error) {
+                        console.error('reCAPTCHA verification failed.', error);
+                        toastr.show('Verification could not be completed. Please try again.', 'error');
+                        return;
+                    }
+                }
+
+                try {
+                    await this.$wire.call(method, token);
+                } catch (error) {
+                    console.error('Form submission failed.', error);
+                    toastr.show('The request could not be completed. Please try again.', 'error');
+                }
             } finally {
                 this.recaptchaBusy = false;
             }

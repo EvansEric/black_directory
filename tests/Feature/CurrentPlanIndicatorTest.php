@@ -58,6 +58,20 @@ it('shows no current plan badge to guests on the pricing page', function () {
     Livewire::test('pages::pricing')->assertDontSeeHtml('data-current-plan-badge');
 });
 
+it('lists business images under Free rather than Standard', function () {
+    $plans = Livewire::test('pages::pricing')->get('plans');
+    $modal = html_entity_decode(Livewire::test('subscription-modal')->html());
+
+    expect($plans[0]['features'])->toContain('Logo & Business Image')
+        ->and($plans[1]['features'])->not->toContain('Logo & Business Image')
+        ->and($plans[1]['features'])->toContain('Everything in Free Plan')
+        ->and(substr_count($modal, '<span>Logo & Business Image</span>'))->toBe(1)
+        ->and($modal)->toContain('<span>Everything in Free Plan</span>')
+        ->and(SubscriptionGating::TIERS['free']['features'])->toContain('Logo & Business Image')
+        ->and(SubscriptionGating::TIERS['standard']['features'])->toContain('Everything in Free Plan')
+        ->and(SubscriptionGating::TIERS['standard']['features'])->not->toContain('Logo Upload');
+});
+
 it('shows the Featured badge benefit before all standard features on Pro', function () {
     $features = ['Priority Search Placement', 'Featured in Search Results with a Featured Badge', 'All Standard Features'];
 

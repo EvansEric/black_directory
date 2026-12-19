@@ -251,7 +251,23 @@ it('allows a business owner to edit their listing', function () {
         ->rating->toBe('4.5')
         ->reviews_count->toBe(12)
         ->featured->toBeFalse()
-        ->tags->toBe(['Local']);
+        ->tags->toBe(['Local'])
+        ->is_verified->toBeTrue();
+});
+
+it('shows validation errors near the save button when editing a listing', function () {
+    $owner = User::factory()->create();
+    $business = businessFor($owner);
+
+    Livewire::actingAs($owner)->test('add-business-modal')
+        ->call('editBusiness', $business->id)
+        ->set('category', 'Invalid category')
+        ->call('save')
+        ->assertHasErrors(['category'])
+        ->assertSee('Please correct the following before saving:')
+        ->assertSee('The selected category is invalid.');
+
+    expect($business->fresh()->category)->toBe('Dining & Food');
 });
 
 it('allows insurance businesses to be listed and filtered by category', function () {

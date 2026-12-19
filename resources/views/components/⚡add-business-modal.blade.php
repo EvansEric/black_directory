@@ -607,7 +607,7 @@ new class extends Component
     x-data="{ open: false }"
     x-on:open-add-modal.window="open = true"
     x-on:edit-business.window="open = true"
-    x-on:business-saved.window="open = false"
+    x-on:business-saved.window="open = false; window.toastr.show('Business listing saved.')"
     x-show="open"
     x-transition:enter="transition ease-out duration-300"
     x-transition:enter-start="opacity-0"
@@ -630,7 +630,7 @@ new class extends Component
             <p class="text-slate-500 text-xs mt-1">{{ $editingBusinessId ? 'Keep your listing details current for customers.' : 'Join the directory and connect with customers in your neighborhood.' }}</p>
         </div>
 
-        <form x-data="recaptchaForm" @submit.prevent="submit('save', @js($editingBusinessId ? 'business_edit' : 'business_create'))" class="space-y-4">
+        <form x-data="recaptchaForm" @submit.prevent="submit('save', @js($editingBusinessId ? 'business_edit' : 'business_create'))" class="space-y-4" novalidate>
             <x-recaptcha-field :action="$editingBusinessId ? 'business_edit' : 'business_create'" />
             @if ($this->atBusinessLimit())
                 @php
@@ -722,7 +722,7 @@ new class extends Component
                 class="relative"
             >
                 <label for="business-address" class="block text-xs font-semibold text-slate-700 mb-1">Street Address *</label>
-                <input id="business-address" x-ref="address" type="text" wire:model="address" @input.debounce.300ms="clearCoordinates()" placeholder="Start typing a street address"
+                <input id="business-address" x-ref="address" type="text" wire:model="address" placeholder="Start typing a street address"
                        autocomplete="address-line1" aria-describedby="address-autocomplete-help"
                        @input="search($event.target.value)"
                        @keydown.down.prevent="move(1)"
@@ -1025,6 +1025,16 @@ new class extends Component
             </div>
 
             <div class="pt-2">
+                @if ($errors->any())
+                    <div class="mb-3 rounded-xl border border-red-200 bg-red-50 p-3 text-sm text-red-700" role="alert">
+                        <p class="font-semibold">Please correct the following before saving:</p>
+                        <ul class="mt-1 list-inside list-disc">
+                            @foreach ($errors->all() as $error)
+                                <li>{{ $error }}</li>
+                            @endforeach
+                        </ul>
+                    </div>
+                @endif
                 <button type="submit" @disabled($this->atBusinessLimit())
                         class="w-full py-3 bg-amber-600 hover:bg-amber-500 text-white font-bold rounded-xl text-sm transition shadow-lg shadow-amber-900/20 disabled:cursor-not-allowed disabled:bg-slate-300 disabled:shadow-none"
                         :disabled="recaptchaBusy" wire:loading.attr="disabled" wire:target="save, image, foodPhotos"

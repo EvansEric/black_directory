@@ -384,15 +384,11 @@ new class extends Component
                     <ul class="space-y-2.5 text-xs text-slate-600 mb-6">
                         <li class="flex items-center gap-2">
                             <i class="fa-solid fa-check text-amber-500 text-xs"></i>
-                            <span>1 Business Listing</span>
+                            <span>Everything in Free Plan</span>
                         </li>
                         <li class="flex items-center gap-2">
                             <i class="fa-solid fa-check text-amber-500 text-xs"></i>
                             <span>Custom Website Link</span>
-                        </li>
-                        <li class="flex items-center gap-2">
-                            <i class="fa-solid fa-check text-amber-500 text-xs"></i>
-                            <span>Logo & Business Image</span>
                         </li>
                         <li class="flex items-center gap-2">
                             <i class="fa-solid fa-check text-amber-500 text-xs"></i>

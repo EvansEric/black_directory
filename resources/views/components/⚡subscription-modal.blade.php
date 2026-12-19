@@ -298,12 +298,12 @@ new class extends Component
     x-transition:leave="transition ease-in duration-200"
     x-transition:leave-start="opacity-100"
     x-transition:leave-end="opacity-0"
-    class="fixed inset-0 z-50 bg-slate-900/60 backdrop-blur-sm flex items-center justify-center p-4 overflow-y-auto {{ $this->canAccessPlans() ? '' : 'hidden' }}"
+    class="fixed inset-0 z-50 bg-slate-900/60 backdrop-blur-sm flex items-start justify-center p-4 overflow-y-auto {{ $this->canAccessPlans() ? '' : 'hidden' }}"
     style="display: none;"
     @keydown.escape.window="open = false"
 >
     @if ($this->canAccessPlans())
-    <div @click.away="open = false" class="bg-white rounded-3xl max-w-3xl w-full p-6 sm:p-8 shadow-2xl relative">
+    <div @click.away="open = false" data-plan-dialog class="my-auto bg-white rounded-3xl max-w-3xl w-full p-6 sm:p-8 shadow-2xl relative">
         <button @click="open = false" class="absolute top-6 right-6 text-slate-400 hover:text-slate-600">
             <i class="fa-solid fa-xmark text-xl"></i>
         </button>
@@ -336,11 +336,11 @@ new class extends Component
                     <span class="bg-emerald-500 text-white text-[10px] px-1.5 py-0.5 rounded font-extrabold uppercase">Save 20%</span>
                 </button>
             </div>
-            @endif
         </div>
+        @endif
 
         {{-- Pricing Cards Grid --}}
-        <div class="grid grid-cols-1 md:grid-cols-3 gap-6 mb-8">
+        <div data-plan-options class="grid grid-cols-1 md:grid-cols-3 gap-6 mb-8">
             {{-- Free Tier --}}
             <div
                 wire:click="selectTier('free')"
@@ -446,7 +446,7 @@ new class extends Component
 
         </div>
 
-        <div class="pt-4 border-t border-slate-100 flex flex-col sm:flex-row items-center justify-between gap-4">
+        <div data-plan-checkout class="pt-4 border-t border-slate-100 flex flex-col sm:flex-row items-center justify-between gap-4">
             <div class="text-xs text-slate-500">
                 @if ($this->downgradeNotice())
                     <span class="block mb-1 font-semibold text-amber-700" data-downgrade-notice><i class="fa-regular fa-clock mr-1"></i>{{ $this->downgradeNotice() }}</span>

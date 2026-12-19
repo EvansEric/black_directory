@@ -45,6 +45,23 @@ it('does not start checkout for the plan the listing is already on', function ()
         ->assertNoRedirect();
 });
 
+it('keeps the plan options and checkout inside the dialog for every tier', function () {
+    $component = Livewire::test('subscription-modal');
+
+    foreach (['free', 'standard', 'pro'] as $tier) {
+        $html = $component->call('selectTier', $tier)->html();
+        $document = new DOMDocument;
+        $previous = libxml_use_internal_errors(true);
+        $document->loadHTML($html);
+        libxml_clear_errors();
+        libxml_use_internal_errors($previous);
+        $xpath = new DOMXPath($document);
+
+        expect($xpath->query('//*[@data-plan-dialog]//*[@data-plan-options]')->length)->toBe(1)
+            ->and($xpath->query('//*[@data-plan-dialog]//*[@data-plan-checkout]')->length)->toBe(1);
+    }
+});
+
 it('marks the current plan on the pricing page', function () {
     $owner = User::factory()->create();
     standardListing($owner);

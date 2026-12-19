@@ -25,9 +25,12 @@ it('hides the advertisement and sidebar layout when advertisements are disabled'
 });
 
 it('shows the promote listing button to guests', function () {
-    $this->get(route('home'))
+    $response = $this->get(route('home'));
+    $response
         ->assertOk()
         ->assertSee('Promote Your Listing');
+
+    expect($response->getContent())->toMatch('/<button\b[^>]*@click="\$dispatch\(\'open-auth-modal\'\)"[^>]*class="promote-listing-button\b/s');
 });
 
 it('hides the promote listing button from super admins', function () {
@@ -71,8 +74,11 @@ it('shows the promote button when the owner has a verified business', function (
         'is_verified' => true,
     ]);
 
-    $this->actingAs($owner)->get(route('home'))
+    $response = $this->actingAs($owner)->get(route('home'));
+    $response
         ->assertOk()
         ->assertSee('Promote Your Listing')
         ->assertDontSee('View Listing Plans');
+
+    expect($response->getContent())->toMatch('/<button\b[^>]*@click="\$dispatch\(\'open-subscription-modal\'\)"[^>]*class="promote-listing-button\b/s');
 });

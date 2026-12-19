@@ -47,8 +47,9 @@ class extends Component
                     <div class="mt-6 flex items-center justify-center gap-3">
                         @if ($this->canPromoteListing())
                             <button
+                                type="button"
                                 x-data
-                                @click="$dispatch('open-subscription-modal')"
+                                @click="$dispatch('{{ auth()->check() ? 'open-subscription-modal' : 'open-auth-modal' }}')"
                                 class="promote-listing-button flex w-full items-center justify-center gap-2 rounded-xl bg-amber-500 px-5 py-3 text-xs font-bold text-slate-950 shadow-lg shadow-amber-500/20 transition hover:bg-amber-400 sm:w-auto sm:text-sm"
                             >
                                 <i class="fa-solid fa-bolt"></i>

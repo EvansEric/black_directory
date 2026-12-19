@@ -14,58 +14,49 @@ new class extends Component
 {
     public ?int $businessId = null;
     public ?Business $business = null;
-    public string $selectedTier = 'pro';
+    public string $selectedTier = 'free';
     public string $billingCycle = 'monthly';
 
-    public function canAccessPlans(): bool
+    public function canSelectPaidPlan(): bool
     {
         $user = Auth::user();
 
         if (! $user) {
-            return true;
+            return false;
         }
 
-        return $this->business
-            ? SubscriptionGating::canPurchasePaidPlan($user, $this->business)
+        return $this->businessId
+            ? $user->businesses()->whereKey($this->businessId)->where('is_verified', true)->exists()
             : SubscriptionGating::canPurchasePaidPlan($user);
     }
 
     #[On('open-subscription-modal')]
     public function openSubscriptionModal(?int $businessId = null, ?string $tier = null, ?string $cycle = null): void
     {
-        if (Auth::check()) {
-            $requestedBusiness = $businessId ? Business::find($businessId) : null;
+        $requestedBusiness = $businessId ? Business::findOrFail($businessId) : null;
 
-            if ($requestedBusiness && $requestedBusiness->user_id !== Auth::id()) {
-                abort(403, 'Unauthorized to manage subscription for this listing.');
-            }
-
-            if (! SubscriptionGating::canPurchasePaidPlan(Auth::user(), $requestedBusiness)) {
-                return;
-            }
-        }
-
-        if ($tier && in_array($tier, ['free', 'standard', 'pro'], true)) {
-            $this->selectedTier = $tier;
-        }
-
-        if ($cycle && in_array($cycle, ['monthly', 'annual'], true)) {
-            $this->billingCycle = $cycle;
+        if ($requestedBusiness && $requestedBusiness->user_id !== Auth::id()) {
+            abort(403, 'Unauthorized to manage subscription for this listing.');
         }
 
         if (! Auth::check() && in_array($tier, ['standard', 'pro'], true)) {
+            $this->selectedTier = $tier;
+            $this->billingCycle = in_array($cycle, ['monthly', 'annual'], true) ? $cycle : 'monthly';
             $this->requireAccount();
 
             return;
         }
 
+        $this->resetErrorBag('plan');
+        $this->businessId = null;
+        $this->business = null;
+        $this->selectedTier = 'free';
+        $this->billingCycle = in_array($cycle, ['monthly', 'annual'], true) ? $cycle : 'monthly';
+
         if ($businessId) {
             $this->businessId = $businessId;
-            $this->business = Business::find($businessId);
+            $this->business = $requestedBusiness;
             if ($this->business && in_array($this->business->subscription_tier, ['standard', 'pro'], true)) {
-                if (! $tier) {
-                    $this->selectedTier = $this->business->subscription_tier;
-                }
                 $this->billingCycle = $this->business->billing_cycle ?? 'monthly';
             }
         } elseif (Auth::check()) {
@@ -75,6 +66,14 @@ new class extends Component
                 $this->businessId = $userBusiness->id;
                 $this->business = $userBusiness;
             }
+        }
+
+        if ($tier && in_array($tier, ['free', 'standard', 'pro'], true)
+            && ($tier === 'free' || $this->canSelectPaidPlan())) {
+            $this->selectedTier = $tier;
+        } elseif (! $tier && $this->business && $this->canSelectPaidPlan()
+            && in_array($this->business->subscription_tier, ['standard', 'pro'], true)) {
+            $this->selectedTier = $this->business->subscription_tier;
         }
 
         // Open on the plan the visitor is already on, unless a specific plan was requested.
@@ -91,6 +90,12 @@ new class extends Component
     public function refreshPlan(): void
     {
         $this->business = $this->businessId ? Business::find($this->businessId) : null;
+
+        if (! $this->canSelectPaidPlan()) {
+            $this->selectedTier = SubscriptionGating::TIER_FREE;
+
+            return;
+        }
 
         if (Auth::check() && ($current = $this->currentTier()) && in_array($current, ['standard', 'pro'], true)) {
             $this->selectedTier = $current;
@@ -149,6 +154,10 @@ new class extends Component
 
     public function isCurrentSelection(): bool
     {
+        if (! $this->business && Auth::check() && ! Auth::user()->businesses()->exists()) {
+            return false;
+        }
+
         if ($this->currentTier() !== $this->selectedTier) {
             return false;
         }
@@ -200,8 +209,15 @@ new class extends Component
 
     public function selectTier(string $tier): void
     {
+        if (in_array($tier, ['standard', 'pro'], true) && ! $this->canSelectPaidPlan()) {
+            $this->addError('plan', 'Create a Free business listing and wait for verification before choosing a paid plan.');
+
+            return;
+        }
+
         if (in_array($tier, ['free', 'standard', 'pro'], true)) {
             $this->selectedTier = $tier;
+            $this->resetErrorBag('plan');
         }
     }
 
@@ -212,19 +228,18 @@ new class extends Component
 
     public function checkout(BusinessSubscriptionManager $subscriptions): mixed
     {
+        if ($this->selectedTier !== SubscriptionGating::TIER_FREE && ! $this->canSelectPaidPlan()) {
+            $this->addError('plan', 'Create a Free business listing and wait for verification before choosing a paid plan.');
+
+            return null;
+        }
+
         if (! Auth::check()) {
             $this->validate([
                 'selectedTier' => ['required', 'in:free,standard,pro'],
                 'billingCycle' => ['required', 'in:monthly,annual'],
             ]);
             $this->requireAccount();
-
-            return null;
-        }
-
-        if ($this->selectedTier !== SubscriptionGating::TIER_FREE
-            && ! SubscriptionGating::canPurchasePaidPlan(Auth::user(), $this->business)) {
-            $this->addError('plan', 'Create a business listing and wait for verification before choosing a paid plan.');
 
             return null;
         }
@@ -298,11 +313,11 @@ new class extends Component
     x-transition:leave="transition ease-in duration-200"
     x-transition:leave-start="opacity-100"
     x-transition:leave-end="opacity-0"
-    class="fixed inset-0 z-50 bg-slate-900/60 backdrop-blur-sm flex items-start justify-center p-4 overflow-y-auto {{ $this->canAccessPlans() ? '' : 'hidden' }}"
+    class="fixed inset-0 z-50 bg-slate-900/60 backdrop-blur-sm flex items-start justify-center p-4 overflow-y-auto"
     style="display: none;"
     @keydown.escape.window="open = false"
 >
-    @if ($this->canAccessPlans())
+    @php($canSelectPaidPlan = $this->canSelectPaidPlan())
     <div @click.away="open = false" data-plan-dialog class="my-auto bg-white rounded-3xl max-w-3xl w-full p-6 sm:p-8 shadow-2xl relative">
         <button @click="open = false" class="absolute top-6 right-6 text-slate-400 hover:text-slate-600">
             <i class="fa-solid fa-xmark text-xl"></i>
@@ -314,6 +329,9 @@ new class extends Component
             </span>
             <h3 class="font-serif text-3xl font-bold text-slate-900">Choose Your Listing Plan</h3>
             <p class="text-slate-500 text-xs sm:text-sm mt-1">Upgrade your business listing to unlock premium exposure and custom branding.</p>
+            @if (! $canSelectPaidPlan)
+                <p class="mt-3 text-sm font-semibold text-amber-700" id="paid-plan-requirement">Start with a Free business listing. Paid plans are available after your business is verified.</p>
+            @endif
         </div>
 
         {{-- Billing Cycle Toggle --}}
@@ -343,9 +361,9 @@ new class extends Component
         <div data-plan-options class="grid grid-cols-1 md:grid-cols-3 gap-6 mb-8">
             {{-- Free Tier --}}
             <div
-                wire:click="selectTier('free')"
                 class="rounded-2xl p-6 border-2 transition cursor-pointer flex flex-col justify-between relative {{ $selectedTier === 'free' ? 'border-amber-500 bg-amber-50/30 shadow-lg' : 'border-slate-200 hover:border-slate-300' }}"
             >
+                <button type="button" wire:click="selectTier('free')" data-plan-tier="free" aria-label="Select Free plan" class="absolute inset-0 z-10 rounded-2xl"></button>
                 @if ($this->shouldShowCurrentPlanBadge() && $this->currentTier() === 'free')
                     <span class="absolute -bottom-3 left-1/2 -translate-x-1/2 whitespace-nowrap rounded-full bg-emerald-600 px-3 py-1 text-[10px] font-extrabold uppercase tracking-wider text-white shadow" data-current-plan-badge>Current plan</span>
                 @endif
@@ -366,9 +384,9 @@ new class extends Component
 
             {{-- Standard Tier --}}
             <div
-                wire:click="selectTier('standard')"
-                class="rounded-2xl p-6 border-2 transition cursor-pointer flex flex-col justify-between relative {{ $selectedTier === 'standard' ? 'border-amber-500 bg-amber-50/30 shadow-lg' : 'border-slate-200 hover:border-slate-300' }}"
+                class="rounded-2xl p-6 border-2 transition flex flex-col justify-between relative {{ ! $canSelectPaidPlan ? 'border-slate-200 opacity-60' : ($selectedTier === 'standard' ? 'border-amber-500 bg-amber-50/30 shadow-lg' : 'border-slate-200 hover:border-slate-300') }}"
             >
+                <button type="button" wire:click="selectTier('standard')" data-plan-tier="standard" aria-label="Select Standard plan" @disabled(! $canSelectPaidPlan) @if (! $canSelectPaidPlan) aria-describedby="paid-plan-requirement" @endif class="absolute inset-0 z-10 rounded-2xl disabled:cursor-not-allowed"></button>
                 @if ($this->shouldShowCurrentPlanBadge() && $this->currentTier() === 'standard')
                     <span class="absolute -bottom-3 left-1/2 -translate-x-1/2 whitespace-nowrap rounded-full bg-emerald-600 px-3 py-1 text-[10px] font-extrabold uppercase tracking-wider text-white shadow" data-current-plan-badge>Current plan</span>
                 @endif
@@ -400,9 +418,9 @@ new class extends Component
 
             {{-- Pro Tier --}}
             <div
-                wire:click="selectTier('pro')"
-                class="rounded-2xl p-6 border-2 transition cursor-pointer flex flex-col justify-between relative {{ $selectedTier === 'pro' ? 'border-amber-500 bg-amber-50/40 shadow-xl ring-2 ring-amber-500/20' : 'border-slate-200 hover:border-slate-300' }}"
+                class="rounded-2xl p-6 border-2 transition flex flex-col justify-between relative {{ ! $canSelectPaidPlan ? 'border-slate-200 opacity-60' : ($selectedTier === 'pro' ? 'border-amber-500 bg-amber-50/40 shadow-xl ring-2 ring-amber-500/20' : 'border-slate-200 hover:border-slate-300') }}"
             >
+                <button type="button" wire:click="selectTier('pro')" data-plan-tier="pro" aria-label="Select Pro plan" @disabled(! $canSelectPaidPlan) @if (! $canSelectPaidPlan) aria-describedby="paid-plan-requirement" @endif class="absolute inset-0 z-10 rounded-2xl disabled:cursor-not-allowed"></button>
                 @if ($this->shouldShowCurrentPlanBadge() && $this->currentTier() === 'pro')
                     <span class="absolute -bottom-3 left-1/2 -translate-x-1/2 whitespace-nowrap rounded-full bg-emerald-600 px-3 py-1 text-[10px] font-extrabold uppercase tracking-wider text-white shadow" data-current-plan-badge>Current plan</span>
                 @endif
@@ -466,12 +484,11 @@ new class extends Component
                 type="button"
                 class="w-full sm:w-auto px-8 py-3.5 bg-amber-600 hover:bg-amber-500 text-white font-bold rounded-xl text-sm transition shadow-lg shadow-amber-900/20 disabled:cursor-not-allowed disabled:bg-slate-300 disabled:shadow-none"
                 wire:loading.attr="disabled" wire:target="checkout"
-                @disabled($this->isCurrentSelection())
+                @disabled($this->isCurrentSelection() || ($selectedTier !== 'free' && ! $canSelectPaidPlan))
             >
                 <span wire:loading.remove wire:target="checkout">{{ $this->isCurrentSelection() ? 'This is your current plan' : ($selectedTier === 'free' ? 'Choose Free Plan' : 'Proceed to Checkout ($'.($selectedTier === 'pro' ? ($billingCycle === 'annual' ? '95.90/yr' : '9.99/mo') : ($billingCycle === 'annual' ? '47.90/yr' : '4.99/mo')).')') }}</span>
                 <span wire:loading wire:target="checkout">Preparing Checkout...</span>
             </button>
         </div>
     </div>
-    @endif
 </div>

@@ -1,5 +1,6 @@
 <?php
 
+use App\Http\Middleware\EnsureActiveAccount;
 use App\Http\Middleware\EnsureAdmin;
 use App\Http\Middleware\EnsureTwoFactorAuthenticated;
 use App\Http\Middleware\VerifyRecaptcha;
@@ -17,6 +18,7 @@ return Application::configure(basePath: dirname(__DIR__))
     ->withMiddleware(function (Middleware $middleware): void {
         $middleware->trustProxies('*');
         $middleware->web(append: [
+            EnsureActiveAccount::class,
             EnsureTwoFactorAuthenticated::class,
         ]);
         $middleware->preventRequestForgery(except: [

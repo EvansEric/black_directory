@@ -28,6 +28,66 @@ it('hides unverified listings from the public but shows them to the owner and ad
     Livewire::actingAs(User::factory()->create(['is_admin' => true]))->test('business-list')->assertSee('Pending Shop');
 });
 
+it('disables paid plans until the selected business is verified', function () {
+    $owner = User::factory()->create();
+    $business = pendingListing($owner);
+
+    $modal = Livewire::actingAs($owner)->test('subscription-modal')
+        ->call('openSubscriptionModal', $business->id, 'pro')
+        ->assertDispatched('show-subscription-modal')
+        ->assertSet('selectedTier', 'free')
+        ->assertSee('Start with a Free business listing. Paid plans are available after your business is verified.')
+        ->call('selectTier', 'standard')
+        ->assertSet('selectedTier', 'free')
+        ->assertHasErrors(['plan']);
+
+    $document = new DOMDocument;
+    $previous = libxml_use_internal_errors(true);
+    $document->loadHTML($modal->html());
+    libxml_clear_errors();
+    libxml_use_internal_errors($previous);
+    $xpath = new DOMXPath($document);
+
+    expect($xpath->query('//button[@data-plan-tier="free" and not(@disabled)]')->length)->toBe(1)
+        ->and($xpath->query('//button[@data-plan-tier="standard" and @disabled]')->length)->toBe(1)
+        ->and($xpath->query('//button[@data-plan-tier="pro" and @disabled]')->length)->toBe(1);
+
+    $business->update(['is_verified' => true]);
+    $modal->dispatch('business-updated')
+        ->call('selectTier', 'pro')
+        ->assertSet('selectedTier', 'pro')
+        ->assertDontSee('Start with a Free business listing. Paid plans are available after your business is verified.');
+
+    $document->loadHTML($modal->html(), LIBXML_NOERROR | LIBXML_NOWARNING);
+    $xpath = new DOMXPath($document);
+    expect($xpath->query('//button[(@data-plan-tier="standard" or @data-plan-tier="pro") and not(@disabled)]')->length)->toBe(2);
+
+    $business->update(['is_verified' => false]);
+    $modal->call('checkout')->assertHasErrors(['plan'])->assertNoRedirect();
+});
+
+it('explains the paid plan requirement before account registration', function () {
+    Livewire::test('auth-modal')
+        ->assertSee('Start with a Free business listing. Paid plans are available after your business is verified.');
+});
+
+it('shows Free as an available choice for guests and users without a business', function () {
+    Livewire::test('subscription-modal')
+        ->call('openSubscriptionModal')
+        ->assertSet('selectedTier', 'free')
+        ->assertSeeHtml('data-plan-tier="standard"')
+        ->call('selectTier', 'pro')
+        ->assertSet('selectedTier', 'free')
+        ->assertHasErrors(['plan']);
+
+    Livewire::actingAs(User::factory()->create())->test('subscription-modal')
+        ->call('openSubscriptionModal', null, 'standard')
+        ->assertSet('selectedTier', 'free')
+        ->assertSee('Choose Free Plan')
+        ->call('checkout')
+        ->assertDispatched('open-add-modal');
+});
+
 it('promotes a user to admin from the command line', function () {
     $user = User::factory()->create();
 

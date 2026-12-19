@@ -13,6 +13,9 @@ use Illuminate\Support\Facades\Storage;
 use Illuminate\Support\Str;
 use Laravel\Cashier\Billable;
 
+/**
+ * @property-read float|string|null $reviews_avg_rating
+ */
 class Business extends Model
 {
     /** @use HasFactory<Factory<Business>> */

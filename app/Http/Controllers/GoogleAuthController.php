@@ -2,12 +2,12 @@
 
 namespace App\Http\Controllers;
 
+use App\Services\AccountSession;
 use App\Services\GoogleAuthenticator;
 use App\Services\PendingPlanSelection;
 use App\Services\SubscriptionGating;
 use App\Services\TwoFactorAuthentication;
 use Illuminate\Http\RedirectResponse;
-use Illuminate\Support\Facades\Auth;
 use Laravel\Socialite\Facades\Socialite;
 use Symfony\Component\HttpFoundation\RedirectResponse as SocialiteRedirect;
 
@@ -36,6 +36,10 @@ class GoogleAuthController extends Controller
             return redirect()->route('home')->with('status', 'Google sign-in failed. Please try again.');
         }
 
+        if (! $user->is_active) {
+            return redirect()->route('home')->with('status', 'Your account is inactive. Please contact support.');
+        }
+
         $selection = app(PendingPlanSelection::class);
 
         if ($selection->exists() && SubscriptionGating::ownerHasVerifiedBusiness($user)) {
@@ -47,14 +51,14 @@ class GoogleAuthController extends Controller
 
         if ($twoFactor->isEnabled($user)) {
             request()->session()->put('two_factor.pending_user_id', $user->id);
+            request()->session()->put('two_factor.pending_session_version', $user->auth_session_version);
             request()->session()->put('two_factor.remember', true);
             request()->session()->put('two_factor.intended_url', $destination);
 
             return redirect()->route('two-factor.challenge');
         }
 
-        Auth::login($user, remember: true);
-        request()->session()->regenerate();
+        app(AccountSession::class)->login($user, remember: true);
 
         return redirect()->to($destination);
     }

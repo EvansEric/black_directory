@@ -108,5 +108,5 @@ it('supports the Security & Protection Services category', function () {
         ->assertSee('Guardian Security');
 
     Livewire::actingAs($owner)->test('add-business-modal')
-        ->assertSeeHtml('value="Security & Protection Services"');
+        ->assertSeeHtml('value="Security &amp; Protection Services"');
 });

@@ -1,25 +1,9 @@
 import assert from 'node:assert/strict';
-import { readFileSync } from 'node:fs';
 import test from 'node:test';
-import { runInNewContext } from 'node:vm';
+import createNearMe from '../../resources/js/near-me.js';
 
 function nearMe(geolocation, wire = {}, autoPrompt = true) {
-    let createNearMe;
-    const context = {
-        navigator: { geolocation },
-        localStorage: { getItem: () => null },
-        Alpine: {
-            store() {},
-            data(name, factory) {
-                if (name === 'nearMe') createNearMe = factory;
-            },
-        },
-        document: { addEventListener(event, callback) { callback(); } },
-    };
-
-    runInNewContext(readFileSync(new URL('../../resources/js/app.js', import.meta.url), 'utf8'), context);
-
-    return Object.assign(createNearMe({ autoPrompt }), {
+    return Object.assign(createNearMe({ autoPrompt }, geolocation), {
         $wire: { userLat: null, location: '', distance: 'any', ...wire },
     });
 }

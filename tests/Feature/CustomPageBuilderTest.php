@@ -2,6 +2,7 @@
 
 use App\Models\Business;
 use App\Models\User;
+use App\Services\CustomPageContent;
 use App\Services\CustomPageSanitizer;
 use Illuminate\Http\UploadedFile;
 use Illuminate\Support\Facades\Storage;
@@ -25,6 +26,19 @@ function customPageBusiness(array $overrides = []): Business
         ...$overrides,
     ]);
 }
+
+it('respects a saved empty or shortened gallery instead of restoring default photos', function (array $gallery) {
+    $business = customPageBusiness([
+        'category' => 'Dining & Food',
+        'food_photos' => ['businesses/food/one.jpg', 'businesses/food/two.jpg'],
+        'custom_page' => ['gallery' => $gallery],
+    ]);
+
+    expect(app(CustomPageContent::class)->forBusiness($business)['gallery'])->toBe($gallery);
+})->with([
+    'empty' => [[]],
+    'shortened' => [['businesses/food/one.jpg']],
+]);
 
 it('renders a Pro custom link as a custom page instead of redirecting', function () {
     $business = customPageBusiness([

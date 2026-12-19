@@ -1,5 +1,7 @@
 <?php
 
+use App\Models\Business;
+use App\Models\User;
 use Livewire\Livewire;
 
 it('explains listing verification, renewal, cancellation, and verification removal', function () {
@@ -17,7 +19,17 @@ it('links to the disclosure from the footer, pricing page, and plan dialog', fun
 
     $this->get(route('home'))->assertSee('href="'.$url.'"', false);
     $this->get(route('pricing'))->assertSee('href="'.$url.'"', false);
-    Livewire::test('subscription-modal')
+    $owner = User::factory()->create();
+    Business::create([
+        'user_id' => $owner->id,
+        'name' => 'Verified Shop',
+        'category' => 'Retail & Fashion',
+        'location' => 'Atlanta, GA',
+        'description' => 'A verified listing.',
+        'is_verified' => true,
+    ]);
+
+    Livewire::actingAs($owner)->test('subscription-modal')
         ->assertSee('href="'.$url.'"', false)
         ->call('selectTier', 'standard')
         ->assertSee('renew on the selected billing cycle until canceled');

@@ -17,7 +17,7 @@ class YouTubeVideo
         $id = null;
 
         if (in_array($host, ['youtu.be', 'www.youtu.be'], true)) {
-            $id = explode('/', $path)[0] ?? null;
+            $id = explode('/', $path)[0];
         } elseif (in_array($host, [
             'youtube.com',
             'www.youtube.com',
@@ -41,7 +41,7 @@ class YouTubeVideo
     /** @return list<string> */
     public function embedUrls(mixed $urls): array
     {
-        return collect(is_array($urls) ? $urls : [])
+        return array_values(collect(is_array($urls) ? $urls : [])
             ->filter(fn (mixed $url): bool => is_string($url) && filled($url))
             ->map(fn (string $url): ?string => $this->videoId($url))
             ->filter()
@@ -49,6 +49,6 @@ class YouTubeVideo
             ->take(3)
             ->map(fn (string $id): string => "https://www.youtube-nocookie.com/embed/{$id}?rel=0")
             ->values()
-            ->all();
+            ->all());
     }
 }

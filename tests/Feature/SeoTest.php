@@ -187,7 +187,7 @@ it('escapes business content in metadata and JSON while preserving paid feature 
     $schema = collect(seoGraph($response->getContent()))->firstWhere('@type', 'LocalBusiness');
     expect($schema['name'])->toBe($business->name)
         ->and($schema)->not->toHaveKey('sameAs')
-        ->and($schema['image'])->not->toContain('businesses/coffee.jpg');
+        ->and($schema['image'])->toContain('businesses/coffee.jpg');
 
     $business->update(['subscription_tier' => 'standard']);
     $response = $this->get(route('businesses.show', $business))->assertOk();

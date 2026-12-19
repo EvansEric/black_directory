@@ -112,8 +112,9 @@ it('keeps a paid plan that is waiting for a listing hidden and on Free', functio
     Livewire::actingAs($user)->test('pages::pricing')->assertRedirect('/');
     Livewire::actingAs($user)->test('subscription-modal')
         ->call('openSubscriptionModal', null, 'standard')
-        ->assertNotDispatched('show-subscription-modal')
-        ->assertDontSee('Choose Your Listing Plan');
+        ->assertDispatched('show-subscription-modal')
+        ->assertSet('selectedTier', 'free')
+        ->assertSee('Choose Your Listing Plan');
 });
 
 it('shows the time left on a paid plan before downgrading to free', function () {

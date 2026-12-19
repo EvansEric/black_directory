@@ -1,8 +1,8 @@
 <?php
 
 use App\Models\User;
+use App\Services\AccountSession;
 use App\Services\TwoFactorAuthentication;
-use Illuminate\Support\Facades\Auth;
 use Illuminate\Support\Facades\RateLimiter;
 use Illuminate\Support\Facades\Session;
 use Livewire\Attributes\Layout;
@@ -28,6 +28,13 @@ class extends Component
 
         abort_unless($user && $twoFactor->isEnabled($user), 403);
 
+        if (! $user->is_active || session('two_factor.pending_session_version', 0) !== $user->auth_session_version) {
+            session()->forget('two_factor');
+            $this->addError('code', 'Your session has ended. Please sign in again.');
+
+            return;
+        }
+
         $key = "two-factor:{$user->id}:".request()->ip();
 
         if (RateLimiter::tooManyAttempts($key, 5)) {
@@ -51,11 +58,11 @@ class extends Component
         $remember = (bool) session('two_factor.remember');
         $intended = session('two_factor.intended_url', route('home'));
 
-        Auth::login($user, $remember);
-        Session::regenerate();
+        app(AccountSession::class)->login($user, $remember);
         Session::put('two_factor.verified_user_id', $user->id);
         Session::forget([
             'two_factor.pending_user_id',
+            'two_factor.pending_session_version',
             'two_factor.remember',
             'two_factor.intended_url',
         ]);

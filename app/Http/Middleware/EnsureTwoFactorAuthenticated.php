@@ -25,6 +25,7 @@ class EnsureTwoFactorAuthenticated
 
         session([
             'two_factor.pending_user_id' => $user->getKey(),
+            'two_factor.pending_session_version' => $user->auth_session_version,
             'two_factor.remember' => Auth::viaRemember(),
             'two_factor.intended_url' => $request->fullUrl(),
         ]);

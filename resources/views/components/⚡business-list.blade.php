@@ -3,6 +3,7 @@
 use App\Models\Business;
 use App\Models\User;
 use App\Services\BusinessAnalytics;
+use App\Services\BusinessDeletionService;
 use App\Services\Geocoder;
 use Illuminate\Support\Facades\Auth;
 use Livewire\Attributes\Computed;
@@ -367,7 +368,7 @@ new class extends Component
         $this->dispatch('edit-business', businessId: $business->id);
     }
 
-    public function deleteBusiness(int $id): void
+    public function deleteBusiness(int $id, BusinessDeletionService $businesses): void
     {
         $business = Business::query()->findOrFail($id);
 
@@ -375,7 +376,7 @@ new class extends Component
             abort(403, 'You are not authorized to delete this business.');
         }
 
-        $business->delete();
+        $businesses->delete($business);
 
         $this->dispatch('business-updated');
     }

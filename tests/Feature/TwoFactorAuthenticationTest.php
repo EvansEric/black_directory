@@ -83,6 +83,23 @@ it('completes a challenge with a valid authenticator code', function () {
     $this->assertSame($user->id, session('two_factor.verified_user_id'));
 });
 
+it('rejects a two factor challenge started before account deactivation', function () {
+    $user = User::factory()->create();
+    $secret = enableTwoFactorFor($user);
+    $user->forceFill(['auth_session_version' => 1])->save();
+    $this->withSession([
+        'two_factor.pending_user_id' => $user->id,
+        'two_factor.pending_session_version' => 0,
+    ]);
+
+    Livewire::test('pages::two-factor-challenge')
+        ->set('code', app(Google2FA::class)->getCurrentOtp($secret))
+        ->call('verify')
+        ->assertHasErrors('code');
+
+    $this->assertGuest();
+});
+
 it('consumes recovery codes after one use', function () {
     $user = User::factory()->create();
     $secret = app(Google2FA::class)->generateSecretKey();

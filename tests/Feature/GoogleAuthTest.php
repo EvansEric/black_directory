@@ -79,6 +79,17 @@ it('logs in an existing Google user without creating a duplicate', function () {
     expect(User::count())->toBe(1);
 });
 
+it('blocks Google sign-in for an inactive account', function () {
+    $user = User::factory()->create(['google_id' => 'g-inactive', 'email' => 'inactive@example.com', 'is_active' => false]);
+    mockGoogle(fakeGoogleUser('g-inactive', 'inactive@example.com'));
+
+    $this->get(route('auth.google.callback'))
+        ->assertRedirect(route('home'))
+        ->assertSessionHas('status', 'Your account is inactive. Please contact support.');
+
+    $this->assertGuest();
+});
+
 it('requires two factor authentication for an existing Google user', function () {
     $user = User::factory()->create(['google_id' => 'g-2fa', 'email' => 'two-factor@example.com']);
     $google2fa = app(Google2FA::class);

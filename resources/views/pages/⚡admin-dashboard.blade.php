@@ -5,9 +5,11 @@ use App\Models\Business;
 use App\Services\AccountDeletionService;
 use App\Services\AdminUserPlanService;
 use App\Services\SubscriptionGating;
+use Carbon\CarbonImmutable;
 use Illuminate\Support\Facades\Auth;
 use Illuminate\Support\Facades\DB;
 use Illuminate\Support\Facades\Hash;
+use Illuminate\Support\Str;
 use Livewire\Attributes\Layout;
 use Livewire\Attributes\Title;
 use Livewire\Attributes\Computed;
@@ -98,14 +100,14 @@ class extends Component
                     ->orderBy('period')
                     ->get(),
                 'week' => $query->where('created_at', '>=', now()->startOfWeek())
-                    ->selectRaw('strftime("%A", created_at) as period, COUNT(*) as count')
-                    ->groupBy(DB::raw('strftime("%A", created_at)'))
+                    ->selectRaw('strftime("%w", created_at) as period, COUNT(*) as count')
+                    ->groupBy(DB::raw('strftime("%w", created_at)'))
                     ->orderBy(DB::raw('CASE strftime("%w", created_at) WHEN "0" THEN 1 WHEN "1" THEN 2 WHEN "2" THEN 3 WHEN "3" THEN 4 WHEN "4" THEN 5 WHEN "5" THEN 6 ELSE 7 END'))
                     ->get(),
                 'year' => $query->where('created_at', '>=', now()->startOfYear())
-                    ->selectRaw('strftime("%B", created_at) as period, COUNT(*) as count')
-                    ->groupBy(DB::raw('strftime("%B", created_at)'))
-                    ->orderBy(DB::raw('CASE strftime("%m", created_at) WHEN "01" THEN 1 WHEN "02" THEN 2 WHEN "03" THEN 3 WHEN "04" THEN 4 WHEN "05" THEN 5 WHEN "06" THEN 6 WHEN "07" THEN 7 WHEN "08" THEN 8 WHEN "09" THEN 9 WHEN "10" THEN 10 WHEN "11" THEN 11 ELSE 12 END'))
+                    ->selectRaw('strftime("%m", created_at) as period, COUNT(*) as count')
+                    ->groupBy(DB::raw('strftime("%m", created_at)'))
+                    ->orderBy('period')
                     ->get(),
                 default => $query->where('created_at', '>=', now()->startOfMonth())
                     ->selectRaw('strftime("%d", created_at) as period, COUNT(*) as count')
@@ -142,7 +144,14 @@ class extends Component
         // Convert to array with period => count mapping
         $data = [];
         foreach ($results as $row) {
-            $data[$row->period] = $row->count;
+            $period = $driver === 'sqlite'
+                ? match ($this->timeFilter) {
+                    'week' => CarbonImmutable::create(2026, 1, 4)->addDays((int) $row->period)->format('l'),
+                    'year' => CarbonImmutable::create(2026, (int) $row->period, 1)->format('F'),
+                    default => $row->period,
+                }
+                : $row->period;
+            $data[$period] = $row->count;
         }
 
         return $data;
@@ -151,7 +160,7 @@ class extends Component
     #[Computed]
     public function businesses()
     {
-        $query = Business::query();
+        $query = Business::query()->with('user');
 
         if ($this->businessStatus !== 'all') {
             $query->where('is_verified', $this->businessStatus === 'verified');
@@ -283,10 +292,21 @@ class extends Component
 
     public function toggleUserStatus(int $userId): void
     {
-        $user = User::findOrFail($userId);
         abort_unless(Auth::user()->is_admin, 403);
-        $user->update(['is_active' => !($user->is_active ?? true)]);
-        $status = ($user->is_active ?? true) ? 'activated' : 'deactivated';
+        $user = DB::transaction(function () use ($userId): User {
+            $user = User::query()->lockForUpdate()->findOrFail($userId);
+            $user->is_active = ! $user->is_active;
+
+            if (! $user->is_active) {
+                $user->auth_session_version++;
+                $user->setRememberToken(Str::random(60));
+            }
+
+            $user->save();
+
+            return $user;
+        });
+        $status = $user->is_active ? 'activated' : 'deactivated';
         session()->flash('status', "{$user->name} has been {$status}.");
     }
 
@@ -372,13 +392,14 @@ class extends Component
 
                 {{-- Analytics Section --}}
                 @if ($section === 'analytics')
+                    @php $totalUsers = $this->getTotalUsers(); @endphp
                     {{-- Key Metrics --}}
                     <div class="mb-8 grid gap-6 sm:grid-cols-2 lg:grid-cols-4">
                         <div class="rounded-2xl border border-slate-200 bg-white p-6 shadow-sm">
                             <div class="flex items-start justify-between">
                                 <div>
                                     <p class="text-xs font-semibold text-slate-500 uppercase tracking-wide">Total Users</p>
-                                    <p class="mt-2 text-3xl font-bold text-slate-900">{{ $this->getTotalUsers() }}</p>
+                                    <p class="mt-2 text-3xl font-bold text-slate-900">{{ $totalUsers }}</p>
                                 </div>
                                 <div class="rounded-xl bg-blue-100 p-3 text-blue-600">
                                     <i class="fa-solid fa-users text-xl"></i>
@@ -434,7 +455,7 @@ class extends Component
                                     <span class="text-sm text-slate-600">Free</span>
                                     <div class="flex items-center gap-2">
                                         <div class="h-2 w-32 rounded-full bg-slate-200">
-                                            <div class="h-full rounded-full bg-slate-400" @style(['width: ' . min(100, ($this->getTotalUsers() > 0 ? ($usersByPlan['free'] / $this->getTotalUsers()) * 100 : 0)) . '%'])></div>
+                                            <div class="h-full rounded-full bg-slate-400" @style(['width: ' . min(100, ($totalUsers > 0 ? ($usersByPlan['free'] / $totalUsers) * 100 : 0)) . '%'])></div>
                                         </div>
                                         <span class="w-12 text-right text-sm font-semibold text-slate-900">{{ $usersByPlan['free'] }}</span>
                                     </div>
@@ -443,7 +464,7 @@ class extends Component
                                     <span class="text-sm text-slate-600">Standard</span>
                                     <div class="flex items-center gap-2">
                                         <div class="h-2 w-32 rounded-full bg-blue-200">
-                                            <div class="h-full rounded-full bg-blue-500" @style(['width: ' . min(100, ($this->getTotalUsers() > 0 ? ($usersByPlan['standard'] / $this->getTotalUsers()) * 100 : 0)) . '%'])></div>
+                                            <div class="h-full rounded-full bg-blue-500" @style(['width: ' . min(100, ($totalUsers > 0 ? ($usersByPlan['standard'] / $totalUsers) * 100 : 0)) . '%'])></div>
                                         </div>
                                         <span class="w-12 text-right text-sm font-semibold text-slate-900">{{ $usersByPlan['standard'] }}</span>
                                     </div>
@@ -452,7 +473,7 @@ class extends Component
                                     <span class="text-sm text-slate-600">Pro</span>
                                     <div class="flex items-center gap-2">
                                         <div class="h-2 w-32 rounded-full bg-amber-200">
-                                            <div class="h-full rounded-full bg-amber-500" @style(['width: ' . min(100, ($this->getTotalUsers() > 0 ? ($usersByPlan['pro'] / $this->getTotalUsers()) * 100 : 0)) . '%'])></div>
+                                            <div class="h-full rounded-full bg-amber-500" @style(['width: ' . min(100, ($totalUsers > 0 ? ($usersByPlan['pro'] / $totalUsers) * 100 : 0)) . '%'])></div>
                                         </div>
                                         <span class="w-12 text-right text-sm font-semibold text-slate-900">{{ $usersByPlan['pro'] }}</span>
                                     </div>
@@ -904,7 +925,7 @@ class extends Component
                                                         <button
                                                             type="button"
                                                             wire:click="toggleUserStatus({{ $user->id }})"
-                                                            data-toastr-confirm="Deactivate {{ $user->name }}?"
+                                                            data-toastr-confirm="Deactivate {{ $user->name }}? They will be signed out and cannot sign in until reactivated. Listings and subscriptions remain active."
                                                             data-toastr-type="warning"
                                                             data-toastr-confirm-label="Deactivate"
                                                             title="Deactivate"

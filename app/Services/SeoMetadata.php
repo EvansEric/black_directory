@@ -99,16 +99,16 @@ class SeoMetadata
             'name' => $title,
             'description' => $description,
             'isPartOf' => ['@id' => route('home').'#website'],
-            'about' => isset($business) && $business instanceof Business
+            'about' => isset($business)
                 ? ['@id' => route('businesses.show', $business).'#business']
                 : null,
             'primaryImageOfPage' => ['@type' => 'ImageObject', 'url' => $image],
         ];
 
-        $schema['@graph'] = array_values(array_map(
+        $schema['@graph'] = array_map(
             fn (array $item): array => array_filter($item, fn (mixed $value): bool => $value !== null),
             $schema['@graph']
-        ));
+        );
 
         $filtered = $request->routeIs('home', 'collections.show') && $request->hasAny([
             'search', 'location', 'category', 'sortVal', 'parking', 'miles', 'insurance', 'saved', 'perk', 'video',

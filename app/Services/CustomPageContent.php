@@ -55,6 +55,13 @@ class CustomPageContent
         $defaults = $this->defaults($business);
         $saved = is_array($business->custom_page) ? $business->custom_page : [];
         $content = array_replace_recursive($defaults, $saved);
+
+        foreach (['gallery', 'menus', 'sections'] as $key) {
+            if (isset($saved[$key]) && is_array($saved[$key])) {
+                $content[$key] = $saved[$key];
+            }
+        }
+
         $allowedSections = ['hero', 'about', 'gallery', 'videos', 'menus', 'contact', 'hours', 'social', 'reviews', 'html'];
         $savedSections = array_values(array_unique(array_intersect(
             $content['sections'] ?? [],

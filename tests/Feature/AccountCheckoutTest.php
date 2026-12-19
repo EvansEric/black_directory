@@ -20,19 +20,17 @@ it('asks guests to sign in or register when choosing a paid plan', function () {
     expect(session('pending_plan_selection'))->toBe(['tier' => 'standard', 'cycle' => 'monthly']);
 });
 
-it('requires an account before checkout and preserves the billing choice', function () {
+it('does not allow a guest to force a paid checkout', function () {
     $this->mock(BusinessSubscriptionManager::class)
         ->shouldNotReceive('createAccountCheckout');
 
     Livewire::test('subscription-modal')
-        ->call('selectTier', 'pro')
-        ->call('selectCycle', 'annual')
+        ->set('selectedTier', 'pro')
         ->call('checkout')
-        ->assertDispatched('close-subscription-modal')
-        ->assertDispatched('open-auth-modal')
+        ->assertHasErrors(['plan'])
         ->assertNoRedirect();
 
-    expect(session('pending_plan_selection'))->toBe(['tier' => 'pro', 'cycle' => 'annual']);
+    expect(session()->has('pending_plan_selection'))->toBeFalse();
 });
 
 it('resumes the selected plan after registering without starting checkout', function () {
@@ -114,7 +112,7 @@ it('does not start a paid checkout for a user with no listing', function () {
         ->shouldNotReceive('createAccountCheckout');
 
     Livewire::actingAs($user)->test('subscription-modal')
-        ->call('selectTier', 'standard')
+        ->set('selectedTier', 'standard')
         ->call('checkout')
         ->assertHasErrors(['plan'])
         ->assertNoRedirect();
@@ -129,6 +127,7 @@ it('does not start paid checkout for an unverified listing', function () {
 
     Livewire::actingAs($user)->test('subscription-modal')
         ->call('openSubscriptionModal', $business->id, 'standard')
+        ->set('selectedTier', 'standard')
         ->call('checkout')
         ->assertHasErrors(['plan'])
         ->assertNoRedirect();
@@ -162,7 +161,7 @@ it('blocks a paid plan that is waiting for a listing', function () {
     $this->mock(BusinessSubscriptionManager::class)->shouldNotReceive('createAccountCheckout');
 
     Livewire::actingAs($user)->test('subscription-modal')
-        ->call('selectTier', 'standard')
+        ->set('selectedTier', 'standard')
         ->call('checkout')
         ->assertHasErrors(['plan'])
         ->assertNotDispatched('open-add-modal');

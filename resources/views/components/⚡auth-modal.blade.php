@@ -1,6 +1,7 @@
 <?php
 
 use App\Models\User;
+use App\Services\AccountSession;
 use App\Services\PendingPlanSelection;
 use App\Services\Recaptcha;
 use App\Services\SubscriptionGating;
@@ -79,10 +80,18 @@ new class extends Component
         }
 
         $user = User::where('email', $credentials['loginEmail'])->firstOrFail();
+
+        if (! $user->is_active) {
+            $this->addError('loginEmail', 'Your account is inactive. Please contact support.');
+
+            return;
+        }
+
         $twoFactor = app(TwoFactorAuthentication::class);
 
         if ($twoFactor->isEnabled($user)) {
             Session::put('two_factor.pending_user_id', $user->id);
+            Session::put('two_factor.pending_session_version', $user->auth_session_version);
             Session::put('two_factor.remember', true);
             Session::put('two_factor.intended_url', $this->afterAuthenticationUrl($user));
             $this->reset(['loginEmail', 'loginPassword']);
@@ -91,8 +100,7 @@ new class extends Component
             return;
         }
 
-        Auth::login($user, true);
-        Session::regenerate();
+        app(AccountSession::class)->login($user, true);
 
         $this->reset(['loginEmail', 'loginPassword']);
 
@@ -123,9 +131,7 @@ new class extends Component
 
         event(new Registered($user));
 
-        Auth::login($user, true);
-
-        Session::regenerate();
+        app(AccountSession::class)->login($user, true);
 
         $this->reset(['registerName', 'registerEmail', 'registerPassword', 'registerPassword_confirmation']);
 
@@ -161,11 +167,11 @@ new class extends Component
     x-transition:leave="transition ease-in duration-200"
     x-transition:leave-start="opacity-100"
     x-transition:leave-end="opacity-0"
-    class="fixed inset-0 z-50 bg-slate-900/60 backdrop-blur-sm flex items-center justify-center p-4 overflow-y-auto"
+    class="fixed inset-0 z-50 bg-slate-900/60 backdrop-blur-sm flex items-start justify-center p-4 overflow-y-auto"
     style="display: none;"
     @keydown.escape.window="if (open) { open = false; $wire.cancel() }"
 >
-    <div @click.away="if (open) { open = false; $wire.cancel() }" class="bg-white rounded-3xl max-w-md w-full p-6 sm:p-8 shadow-2xl relative">
+    <div @click.away="if (open) { open = false; $wire.cancel() }" class="my-auto bg-white rounded-3xl max-w-md w-full p-6 sm:p-8 shadow-2xl relative">
         <button @click="open = false; $wire.cancel()" class="absolute top-6 right-6 text-slate-400 hover:text-slate-600">
             <i class="fa-solid fa-xmark text-xl"></i>
         </button>
@@ -193,6 +199,10 @@ new class extends Component
                 {{ $forgotMessage }}
             </div>
         @endif
+
+        <p x-show="tab === 'register'" class="mb-5 rounded-xl border border-amber-200 bg-amber-50 px-3 py-2 text-sm text-amber-900">
+            Start with a Free business listing. Paid plans are available after your business is verified.
+        </p>
 
         <div x-show="tab === 'login' || tab === 'register'" class="mb-5">
                 <a

@@ -23,6 +23,7 @@ use Illuminate\Support\Str;
  * @property bool $is_admin
  * @property bool $is_super_admin
  * @property bool $is_active
+ * @property int $auth_session_version
  * @property string|null $complimentary_plan_tier
  * @property string|null $pending_stripe_session_id
  * @property string|null $pending_plan_tier
@@ -44,6 +45,11 @@ class User extends Authenticatable implements MustVerifyEmail
     /** @use HasFactory<UserFactory> */
     use HasFactory, Notifiable;
 
+    protected $attributes = [
+        'is_active' => true,
+        'auth_session_version' => 0,
+    ];
+
     /**
      * Get the attributes that should be cast.
      *
@@ -56,6 +62,7 @@ class User extends Authenticatable implements MustVerifyEmail
             'is_admin' => 'boolean',
             'is_active' => 'boolean',
             'is_super_admin' => 'boolean',
+            'auth_session_version' => 'integer',
             'pending_plan_ends_at' => 'datetime',
             'two_factor_secret' => 'encrypted',
             'two_factor_recovery_codes' => 'encrypted:array',

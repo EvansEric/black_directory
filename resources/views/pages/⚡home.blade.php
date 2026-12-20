@@ -7,7 +7,7 @@ use Illuminate\Support\Facades\Auth;
 
 new
 #[Layout('layouts.app')]
-#[Title('Noir Directory | Local Black Business Directory')]
+#[Title('Black Owned Business Directory | Noir Directory')]
 class extends Component
 {
     public function canPromoteListing(): bool
@@ -38,7 +38,7 @@ class extends Component
                     <i class="fa-solid fa-location-dot mr-1.5"></i> Support Local Black Entrepreneurs
                 </span>
                 <h1 class="mb-4 font-serif text-3xl font-bold leading-tight tracking-tight text-slate-900 sm:text-5xl lg:text-6xl">
-                    Discover Black-Owned Businesses Near You.
+                    Black Owned Business Directory
                 </h1>
                 <p class="mx-auto max-w-2xl text-sm leading-relaxed text-slate-600 sm:text-base lg:text-lg">
                     Build wealth, foster community, and find extraordinary local dining, services, artisans, and professionals in your area.

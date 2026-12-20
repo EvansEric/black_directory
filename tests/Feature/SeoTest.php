@@ -44,16 +44,18 @@ it('renders unique searchable metadata and social previews for public pages', fu
             ->toContain('WebSite', 'Organization');
 
         $website = collect(seoGraph($response->getContent()))->firstWhere('@type', 'WebSite');
-        expect($website['description'])->toContain('Black-owned business directory');
+        expect($website['description'])->toContain('Black Owned Business Directory');
     }
 });
 
 it('identifies the app as a Black-owned business directory', function () {
     $this->get(route('home'))
         ->assertOk()
-        ->assertSee('Black-Owned Business Directory | Noir Directory')
+        ->assertSee('<title>Black Owned Business Directory | Noir Directory</title>', false)
+        ->assertSee('<h1', false)
+        ->assertSee('Black Owned Business Directory', false)
         ->assertSee(
-            'Noir Directory is a Black-owned business directory helping you discover and support local',
+            'Noir Directory is a Black Owned Business Directory helping you discover and support local',
             false
         );
 });

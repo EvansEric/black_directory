@@ -3,6 +3,38 @@
 use App\Models\Business;
 use App\Models\User;
 
+it('shows verifier information to guests and signed-in users', function () {
+    config()->set('app.verifier_modal_enabled', true);
+
+    foreach ([null, User::factory()->create()] as $user) {
+        if ($user) {
+            $this->actingAs($user);
+        }
+
+        $response = $this->get(route('home'))->assertOk()
+            ->assertSee('Want to become a verifier?')
+            ->assertSee('Applications are not open yet')
+            ->assertSee('no rewards or cryptocurrency are currently available');
+
+        expect(substr_count($response->getContent(), 'Become a Verifier'))->toBe(2);
+    }
+});
+
+it('hides verifier information when the verifier modal is disabled', function () {
+    config()->set('app.verifier_modal_enabled', false);
+
+    foreach ([null, User::factory()->create()] as $user) {
+        if ($user) {
+            $this->actingAs($user);
+        }
+
+        $this->get(route('home'))->assertOk()
+            ->assertDontSee('Become a Verifier')
+            ->assertDontSee('Want to become a verifier?')
+            ->assertDontSee('verifierDialog');
+    }
+});
+
 it('renders a sidebar advertisement area on the home page', function () {
     config()->set('app.advertisements_enabled', true);
 

@@ -55,6 +55,7 @@ return [
     'url' => env('APP_URL', 'http://localhost'),
 
     'advertisements_enabled' => env('ADVERTISEMENTS_ENABLED', true),
+    'verifier_modal_enabled' => env('VERIFIER_MODAL_ENABLED', true),
 
     /*
     |--------------------------------------------------------------------------

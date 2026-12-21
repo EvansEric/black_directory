@@ -54,7 +54,7 @@ new class extends Component
 
 }; ?>
 
-<header class="sticky top-0 z-40 border-b border-amber-900/10 bg-white/95 text-slate-900 backdrop-blur-md">
+<header x-data class="sticky top-0 z-40 border-b border-amber-900/10 bg-white/95 text-slate-900 backdrop-blur-md">
     <div class="max-w-7xl mx-auto px-3 sm:px-6 lg:px-8">
         <div class="flex items-center justify-between gap-2 h-16 sm:h-20">
             {{-- Logo --}}
@@ -79,6 +79,9 @@ new class extends Component
                         <a href="{{ route('pricing') }}" class="text-slate-600 hover:text-slate-900 transition-colors">Pricing</a>
                     @endif
                     <a href="{{ route('mission') }}" class="text-slate-600 hover:text-slate-900 transition-colors">Mission</a>
+                    @if (config('app.verifier_modal_enabled'))
+                        <button type="button" @click="$refs.verifierDialog.showModal()" class="text-slate-600 hover:text-slate-900 transition-colors">Become a Verifier</button>
+                    @endif
                     @auth
                         <button
                             wire:click="toggleSavedFilter"
@@ -211,6 +214,9 @@ new class extends Component
                 <a href="{{ route('pricing') }}" class="text-slate-600 hover:text-slate-900 transition-colors">Pricing</a>
             @endif
             <a href="{{ route('mission') }}" class="text-slate-600 hover:text-slate-900 transition-colors">Mission</a>
+            @if (config('app.verifier_modal_enabled'))
+                <button type="button" @click="$refs.verifierDialog.showModal()" class="text-slate-600 hover:text-slate-900 transition-colors">Become a Verifier</button>
+            @endif
             @auth
                 <button
                     wire:click="toggleSavedFilter"
@@ -222,4 +228,33 @@ new class extends Component
             @endauth
         </nav>
     </div>
+
+    @if (config('app.verifier_modal_enabled'))
+    <template x-teleport="body">
+        <dialog
+            x-ref="verifierDialog"
+            aria-labelledby="verifier-dialog-title"
+            aria-describedby="verifier-dialog-description"
+            @click.self="$el.close()"
+            class="m-auto w-[calc(100%-2rem)] max-w-md rounded-3xl bg-white p-6 text-slate-900 shadow-2xl backdrop:bg-slate-900/60 sm:p-8 dark:bg-slate-900 dark:text-slate-100"
+        >
+            <div class="flex items-start justify-between gap-4">
+                <div>
+                    <p class="text-xs font-bold uppercase tracking-wider text-amber-700 dark:text-amber-400">Coming soon</p>
+                    <h2 id="verifier-dialog-title" class="mt-2 font-serif text-2xl font-bold">Want to become a verifier?</h2>
+                </div>
+                <button type="button" @click="$refs.verifierDialog.close()" aria-label="Close verifier information" class="rounded-lg p-2 text-slate-500 transition hover:text-slate-900 dark:text-slate-400 dark:hover:text-white">
+                    <i class="fa-solid fa-xmark" aria-hidden="true"></i>
+                </button>
+            </div>
+            <p id="verifier-dialog-description" class="mt-4 text-sm leading-relaxed text-slate-600 dark:text-slate-300">
+                We're exploring a community verifier program to help review Black-owned business listings. Applications are not open yet, and interest is not being collected.
+            </p>
+            <p class="mt-3 text-sm leading-relaxed text-slate-600 dark:text-slate-300">
+                Verifier rewards may be considered in the future, but no rewards or cryptocurrency are currently available.
+            </p>
+            <button type="button" @click="$refs.verifierDialog.close()" class="mt-6 rounded-xl bg-amber-600 px-4 py-2.5 text-sm font-semibold text-white transition hover:bg-amber-500">Got it</button>
+        </dialog>
+    </template>
+    @endif
 </header>

@@ -266,6 +266,16 @@ test('stripe webhook handles subscription updates, deletions, and payment failur
         ->and($business->fresh()->subscription_tier)->toBe('free');
 });
 
+test('all Cashier webhook endpoints fail closed without a signing secret', function () {
+    config(['cashier.webhook.secret' => null]);
+
+    foreach (['/api/webhooks/stripe', '/stripe/webhook'] as $path) {
+        $this->call('POST', $path, [], [], [], [
+            'CONTENT_TYPE' => 'application/json',
+        ], '{}')->assertStatus(503);
+    }
+});
+
 test('listings search and directory queries order results by tier priority', function () {
     $user = User::factory()->create();
 

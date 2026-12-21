@@ -123,6 +123,29 @@ it('publishes section order, colors, uploads, menus, hours, and safe HTML', func
     Storage::disk('public')->assertExists($page['menus'][1]['path']);
 });
 
+it('rejects custom page asset paths not already attached to this business', function () {
+    Storage::fake('public');
+    $business = customPageBusiness([
+        'custom_page' => [
+            'gallery' => ['businesses/custom-pages/other/gallery/photo.jpg'],
+            'menus' => [['name' => 'Owned menu', 'path' => 'businesses/custom-pages/other/menus/menu.pdf']],
+        ],
+    ]);
+    $otherBusiness = customPageBusiness(['custom_slug' => 'other-shop']);
+    $foreignPath = "businesses/custom-pages/{$otherBusiness->id}/gallery/private.jpg";
+    Storage::disk('public')->put($foreignPath, 'foreign asset');
+
+    Livewire::actingAs($business->user)
+        ->test('pages::custom-page-editor', ['business' => $business])
+        ->set('page.gallery', [$foreignPath])
+        ->call('save')
+        ->assertHasErrors(['page.gallery']);
+
+    expect($business->fresh()->custom_page['gallery'])
+        ->toBe(['businesses/custom-pages/other/gallery/photo.jpg']);
+    Storage::disk('public')->assertExists($foreignPath);
+});
+
 it('renders the custom page gallery as a lightbox when enabled', function () {
     $business = customPageBusiness([
         'custom_page' => [

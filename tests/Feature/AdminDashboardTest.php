@@ -21,6 +21,91 @@ it('denies access to guests', function () {
     $this->get(route('admin.dashboard'))->assertForbidden();
 });
 
+it('rechecks administrator access on subsequent Livewire requests', function () {
+    $admin = User::factory()->create(['is_admin' => true]);
+    $dashboard = Livewire::actingAs($admin)->test('pages::admin-dashboard');
+
+    $admin->update(['is_admin' => false]);
+
+    $dashboard->call('setTimeFilter', 'week')->assertForbidden();
+});
+
+it('prevents ordinary admins from changing super-admin accounts or creating admins', function () {
+    $admin = User::factory()->create(['is_admin' => true]);
+    $superAdmin = User::factory()->create(['is_admin' => true, 'is_super_admin' => true]);
+
+    Livewire::actingAs($admin)->test('pages::admin-dashboard')
+        ->call('toggleUserStatus', $superAdmin->id)
+        ->assertForbidden();
+
+    Livewire::actingAs($admin)->test('pages::admin-dashboard')
+        ->call('deleteUser', $superAdmin->id)
+        ->assertForbidden();
+
+    $normalUser = User::factory()->create();
+    Livewire::actingAs($admin)->test('pages::admin-dashboard')
+        ->call('makeAdmin', $normalUser->id)
+        ->assertForbidden();
+
+    Livewire::actingAs($admin)->test('pages::admin-dashboard')
+        ->set('editingUserId', $normalUser->id)
+        ->set('editingUserIsAdmin', true)
+        ->call('saveEditUser')
+        ->assertForbidden();
+
+    Livewire::actingAs($admin)->test('pages::admin-dashboard')
+        ->set('editingUserId', $superAdmin->id)
+        ->set('editingUserPassword', 'new-password')
+        ->set('editingUserPasswordConfirm', 'new-password')
+        ->call('saveEditUser')
+        ->assertForbidden();
+
+    Livewire::actingAs($admin)->test('pages::admin-dashboard')
+        ->set('newUserName', 'New Admin')
+        ->set('newUserEmail', 'new-admin@example.com')
+        ->set('newUserPassword', 'password123')
+        ->set('newUserPasswordConfirm', 'password123')
+        ->set('newUserIsAdmin', true)
+        ->call('saveAddUser')
+        ->assertForbidden();
+
+    expect($superAdmin->fresh()->is_active)->toBeTrue()
+        ->and($superAdmin->fresh()->password)->toBe($superAdmin->password)
+        ->and(User::where('email', 'new-admin@example.com')->exists())->toBeFalse();
+});
+
+it('invalidates existing sessions when an admin changes a user password', function () {
+    $admin = User::factory()->create(['is_admin' => true]);
+    $user = User::factory()->create();
+    $oldRememberToken = $user->remember_token;
+
+    Livewire::actingAs($admin)->test('pages::admin-dashboard')
+        ->set('editingUserId', $user->id)
+        ->set('editingUserPassword', 'changed-password')
+        ->set('editingUserPasswordConfirm', 'changed-password')
+        ->call('saveEditUser')
+        ->assertHasNoErrors();
+
+    expect($user->fresh()->auth_session_version)->toBe(1)
+        ->and($user->fresh()->remember_token)->not->toBe($oldRememberToken);
+});
+
+it('prevents removing or deactivating the last super admin', function () {
+    $superAdmin = User::factory()->create(['is_admin' => true, 'is_super_admin' => true]);
+
+    Livewire::actingAs($superAdmin)->test('pages::admin-dashboard')
+        ->call('toggleUserStatus', $superAdmin->id)
+        ->assertForbidden();
+
+    Livewire::actingAs($superAdmin)->test('pages::admin-dashboard')
+        ->call('removeAdmin', $superAdmin->id)
+        ->assertForbidden();
+
+    expect($superAdmin->fresh()->is_admin)->toBeTrue()
+        ->and($superAdmin->fresh()->is_super_admin)->toBeTrue()
+        ->and($superAdmin->fresh()->is_active)->toBeTrue();
+});
+
 it('groups user trends by weekday and month', function () {
     $this->travelTo(now()->setDate(2026, 12, 16)->setTime(12, 0));
     $admin = User::factory()->create(['is_admin' => true, 'created_at' => '2025-01-01 10:00:00']);

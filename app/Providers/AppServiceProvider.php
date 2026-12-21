@@ -3,6 +3,7 @@
 namespace App\Providers;
 
 use App\Http\Controllers\StripeWebhookController;
+use App\Http\Middleware\EnsureAdmin;
 use App\Models\Business;
 use App\Services\Geocoder;
 use App\Services\GoogleMapsEmbed;
@@ -13,6 +14,7 @@ use Illuminate\Support\ServiceProvider;
 use Illuminate\Validation\Rules\Password;
 use Laravel\Cashier\Cashier;
 use Laravel\Cashier\Http\Controllers\WebhookController as CashierWebhookController;
+use Livewire\Livewire;
 
 class AppServiceProvider extends ServiceProvider
 {
@@ -32,6 +34,7 @@ class AppServiceProvider extends ServiceProvider
     public function boot(): void
     {
         Cashier::useCustomerModel(Business::class);
+        Livewire::addPersistentMiddleware(EnsureAdmin::class);
 
         $this->configureDefaults();
     }

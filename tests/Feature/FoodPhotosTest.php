@@ -110,3 +110,17 @@ it('limits a dining gallery to six total photos', function () {
         ->call('save')
         ->assertHasErrors(['foodPhotos']);
 });
+
+it('rejects food photo paths that are not attached to the edited business', function () {
+    $business = diningBusiness();
+    $business->update(['food_photos' => ['businesses/food/owned.webp']]);
+
+    Livewire::actingAs($business->user)
+        ->test('add-business-modal')
+        ->call('editBusiness', $business->id)
+        ->set('existingFoodPhotos', ['businesses/food/another-business.webp'])
+        ->call('save')
+        ->assertForbidden();
+
+    expect($business->fresh()->food_photos)->toBe(['businesses/food/owned.webp']);
+});

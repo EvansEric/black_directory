@@ -2,6 +2,7 @@
 
 namespace App\Http\Controllers;
 
+use App\Http\Middleware\RequireStripeWebhookSecret;
 use App\Models\Business;
 use App\Services\BusinessSubscriptionManager;
 use Illuminate\Support\Facades\Log;
@@ -10,6 +11,12 @@ use Symfony\Component\HttpFoundation\Response;
 
 class StripeWebhookController extends CashierWebhookController
 {
+    public function __construct()
+    {
+        parent::__construct();
+        $this->middleware(RequireStripeWebhookSecret::class);
+    }
+
     /**
      * @param  array<string, mixed>  $payload
      */

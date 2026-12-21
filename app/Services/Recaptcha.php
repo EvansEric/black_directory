@@ -7,14 +7,24 @@ use Illuminate\Http\Request;
 use Illuminate\Support\Facades\Http;
 use Illuminate\Support\Facades\Log;
 use Illuminate\Validation\ValidationException;
+use LogicException;
 
 class Recaptcha
 {
     public function enabled(): bool
     {
-        return (bool) config('services.recaptcha.enabled')
-            && filled(config('services.recaptcha.site_key'))
+        if (! (bool) config('services.recaptcha.enabled')) {
+            return false;
+        }
+
+        $configured = filled(config('services.recaptcha.site_key'))
             && filled(config('services.recaptcha.secret_key'));
+
+        if (! $configured && app()->isProduction()) {
+            throw new LogicException('reCAPTCHA is enabled but its site and secret keys are not configured.');
+        }
+
+        return $configured;
     }
 
     public function verifyOrFail(?string $token, string $action, Request $request): void

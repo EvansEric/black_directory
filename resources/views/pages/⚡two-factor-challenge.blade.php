@@ -2,6 +2,7 @@
 
 use App\Models\User;
 use App\Services\AccountSession;
+use App\Services\SafeRedirect;
 use App\Services\TwoFactorAuthentication;
 use Illuminate\Support\Facades\RateLimiter;
 use Illuminate\Support\Facades\Session;
@@ -21,7 +22,7 @@ class extends Component
         abort_unless(session()->has('two_factor.pending_user_id'), 404);
     }
 
-    public function verify(TwoFactorAuthentication $twoFactor): void
+    public function verify(TwoFactorAuthentication $twoFactor, SafeRedirect $safeRedirect): void
     {
         $userId = session('two_factor.pending_user_id');
         $user = User::find($userId);
@@ -56,7 +57,7 @@ class extends Component
 
         RateLimiter::clear($key);
         $remember = (bool) session('two_factor.remember');
-        $intended = session('two_factor.intended_url', route('home'));
+        $intended = $safeRedirect->internal(session('two_factor.intended_url'), route('home', absolute: false));
 
         app(AccountSession::class)->login($user, $remember);
         Session::put('two_factor.verified_user_id', $user->id);

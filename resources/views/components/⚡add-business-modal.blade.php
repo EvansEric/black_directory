@@ -106,6 +106,8 @@ new class extends Component
             'image' => ['nullable', 'image', 'mimes:jpg,jpeg,png,webp', 'max:2048'],
             'foodPhotos' => ['array', 'max:6'],
             'foodPhotos.*' => ['image', 'mimes:jpg,jpeg,png,webp', 'max:4096'],
+            'existingFoodPhotos' => ['array', 'max:6'],
+            'existingFoodPhotos.*' => ['required', 'string', 'max:500'],
             'youtubeVideos' => ['array', 'max:3'],
             'youtubeVideos.*' => ['nullable', 'string', 'max:500', new YouTubeUrl(app(\App\Services\YouTubeVideo::class))],
             'description' => ['required', 'string', 'max:2000'],
@@ -143,6 +145,7 @@ new class extends Component
         $this->phone = $this->formattedPhone($this->phone);
         $data = $this->validate();
         unset($data['foodPhotos']);
+        unset($data['existingFoodPhotos']);
         $data['youtube_videos'] = collect($data['youtubeVideos'])
             ->map(fn (string $url): string => trim($url))
             ->filter()
@@ -236,6 +239,9 @@ new class extends Component
             if (! Auth::user()->is_admin && ! Auth::user()->is_super_admin && Auth::id() !== $business->user_id) {
                 abort(403, 'You are not authorized to edit this business.');
             }
+
+            $storedPhotos = is_array($business->food_photos) ? $business->food_photos : [];
+            abort_unless(array_diff($this->existingFoodPhotos, $storedPhotos) === [], 403);
 
             unset($data['image']);
 

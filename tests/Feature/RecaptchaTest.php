@@ -73,6 +73,54 @@ it('does not require tokens when reCAPTCHA credentials are not configured', func
     Http::assertNothingSent();
 });
 
+it('fails explicitly in production when reCAPTCHA is enabled without credentials', function () {
+    $previousEnvironment = app()->environment();
+    app()->detectEnvironment(fn (): string => 'production');
+    config([
+        'services.recaptcha.enabled' => true,
+        'services.recaptcha.site_key' => null,
+        'services.recaptcha.secret_key' => null,
+    ]);
+
+    try {
+        expect(fn () => app(Recaptcha::class)->enabled())->toThrow(LogicException::class);
+    } finally {
+        app()->detectEnvironment(fn (): string => $previousEnvironment);
+    }
+});
+
+it('rate limits login, registration, and password reset attempts by account and IP', function () {
+    $component = Livewire::test('auth-modal')
+        ->set('loginEmail', 'target@example.com')
+        ->set('loginPassword', 'incorrect-password');
+
+    foreach (range(1, 5) as $_) {
+        $component->call('login');
+    }
+
+    $component->call('login')->assertHasErrors(['loginEmail']);
+
+    $registration = Livewire::test('auth-modal')
+        ->set('registerName', 'New User')
+        ->set('registerEmail', 'new@example.com')
+        ->set('registerPassword', 'short')
+        ->set('registerPassword_confirmation', 'short');
+
+    foreach (range(1, 5) as $_) {
+        $registration->call('register');
+    }
+
+    $registration->call('register')->assertHasErrors(['registerEmail']);
+
+    $reset = Livewire::test('auth-modal')->set('forgotEmail', 'target@example.com');
+
+    foreach (range(1, 3) as $_) {
+        $reset->call('requestPasswordReset');
+    }
+
+    $reset->call('requestPasswordReset')->assertHasErrors(['forgotEmail']);
+});
+
 it('requires a Livewire submission to satisfy configured reCAPTCHA', function () {
     Http::fake([
         'https://recaptcha.test/siteverify' => Http::response(googleRecaptchaResponse()),

@@ -29,6 +29,7 @@ class PasswordResetController extends Controller
                 $user->forceFill([
                     'password' => $password,
                     'remember_token' => Str::random(60),
+                    'auth_session_version' => $user->auth_session_version + 1,
                 ])->save();
 
                 event(new PasswordReset($user));

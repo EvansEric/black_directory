@@ -53,6 +53,18 @@ return [
     */
 
     'url' => env('APP_URL', 'http://localhost'),
+    'trusted_proxies' => array_values(array_filter(array_map(
+        'trim',
+        explode(',', (string) env('TRUSTED_PROXIES', '127.0.0.1,::1')),
+    ))),
+    'trusted_hosts' => array_values(array_filter(array_map(
+        fn (string $host): string => '^'.preg_quote(strtolower(trim($host)), '/').'$',
+        array_filter([
+            parse_url(env('APP_URL', 'http://localhost'), PHP_URL_HOST),
+            ...(env('APP_ENV', 'production') === 'local' ? ['localhost', '127.0.0.1', '::1'] : []),
+            ...explode(',', (string) env('APP_TRUSTED_HOSTS', '')),
+        ]),
+    ))),
 
     'advertisements_enabled' => env('ADVERTISEMENTS_ENABLED', true),
     'verifier_modal_enabled' => env('VERIFIER_MODAL_ENABLED', true),

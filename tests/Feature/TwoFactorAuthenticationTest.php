@@ -51,6 +51,17 @@ it('lets a user cancel two factor setup without enabling it', function () {
     expect($user->fresh()->two_factor_confirmed_at)->toBeNull();
 });
 
+it('rate limits two-factor security setting actions per account and IP', function () {
+    $user = User::factory()->create();
+    $component = Livewire::actingAs($user)->test('pages::settings');
+
+    foreach (range(1, 10) as $_) {
+        $component->call('beginTwoFactor');
+    }
+
+    $component->call('beginTwoFactor')->assertDispatched('toastr');
+});
+
 it('requires a two factor challenge after a valid password login', function () {
     $user = User::factory()->create();
     enableTwoFactorFor($user);
@@ -81,6 +92,21 @@ it('completes a challenge with a valid authenticator code', function () {
 
     $this->assertAuthenticatedAs($user);
     $this->assertSame($user->id, session('two_factor.verified_user_id'));
+});
+
+it('rejects external intended destinations after a two-factor challenge', function () {
+    $user = User::factory()->create();
+    $secret = enableTwoFactorFor($user);
+    $this->withSession([
+        'two_factor.pending_user_id' => $user->id,
+        'two_factor.pending_session_version' => $user->auth_session_version,
+        'two_factor.intended_url' => '//attacker.example/phish',
+    ]);
+
+    Livewire::test('pages::two-factor-challenge')
+        ->set('code', app(Google2FA::class)->getCurrentOtp($secret))
+        ->call('verify')
+        ->assertRedirect('/');
 });
 
 it('rejects a two factor challenge started before account deactivation', function () {

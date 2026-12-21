@@ -5,6 +5,7 @@ use App\Services\CustomPageContent;
 use App\Services\CustomPageSanitizer;
 use Illuminate\Support\Facades\Auth;
 use Illuminate\Support\Facades\Storage;
+use Illuminate\Validation\ValidationException;
 use Livewire\Attributes\Layout;
 use Livewire\Attributes\Title;
 use Livewire\Component;
@@ -52,11 +53,13 @@ class extends Component
             'page.about' => ['nullable', 'string', 'max:5000'],
             'page.custom_html' => ['nullable', 'string', 'max:10000'],
             'page.hours.*' => ['nullable', 'string', 'max:80'],
+            'page.hero_image' => ['nullable', 'string', 'max:500'],
             'page.gallery' => ['array', 'max:8'],
+            'page.gallery.*' => ['required', 'string', 'max:500'],
             'page.gallery_lightbox' => ['boolean'],
             'page.menus' => ['array', 'max:3'],
             'page.menus.*.name' => ['required', 'string', 'max:255'],
-            'page.menus.*.path' => ['required', 'string', 'regex:#^businesses/custom-pages/menus/[A-Za-z0-9._/-]+$#'],
+            'page.menus.*.path' => ['required', 'string', 'max:500'],
             'heroImage' => ['nullable', 'image', 'mimes:jpg,jpeg,png,webp', 'max:4096'],
             'galleryUploads' => ['array', 'max:8'],
             'galleryUploads.*' => ['image', 'mimes:jpg,jpeg,png,webp', 'max:4096'],
@@ -147,12 +150,14 @@ class extends Component
 
     public function removeGalleryImage(int $index): void
     {
+        $this->authorizeOwner();
         unset($this->page['gallery'][$index]);
         $this->page['gallery'] = array_values($this->page['gallery']);
     }
 
     public function removeMenu(int $index): void
     {
+        $this->authorizeOwner();
         unset($this->page['menus'][$index]);
         $this->page['menus'] = array_values($this->page['menus']);
     }
@@ -161,6 +166,8 @@ class extends Component
     {
         $this->authorizeOwner();
         $this->validate();
+        $this->business->refresh();
+        $this->assertAttachedAssetsBelongToBusiness();
 
         if (count($this->page['gallery']) + count($this->galleryUploads) > 8) {
             $this->addError('galleryUploads', 'Your page can contain no more than 8 gallery images.');
@@ -174,25 +181,29 @@ class extends Component
             return;
         }
 
-        $oldGallery = $this->business->custom_page['gallery'] ?? [];
-        $oldHero = $this->business->custom_page['hero_image'] ?? null;
-        $oldMenus = collect($this->business->custom_page['menus'] ?? [])
+        $saved = is_array($this->business->custom_page) ? $this->business->custom_page : [];
+        $oldGallery = array_values(array_filter(
+            is_array($saved['gallery'] ?? null) ? $saved['gallery'] : [],
+            'is_string',
+        ));
+        $oldHero = is_string($saved['hero_image'] ?? null) ? $saved['hero_image'] : null;
+        $oldMenus = collect(is_array($saved['menus'] ?? null) ? $saved['menus'] : [])
+            ->filter(fn (mixed $menu): bool => is_array($menu) && is_string($menu['path'] ?? null))
             ->pluck('path')
-            ->filter()
             ->all();
 
         if ($this->heroImage) {
-            $this->page['hero_image'] = $this->heroImage->store('businesses/custom-pages/hero', 'public');
+            $this->page['hero_image'] = $this->heroImage->store("businesses/custom-pages/{$this->business->id}/hero", 'public');
         }
 
         foreach (array_slice($this->galleryUploads, 0, 8 - count($this->page['gallery'])) as $image) {
-            $this->page['gallery'][] = $image->store('businesses/custom-pages/gallery', 'public');
+            $this->page['gallery'][] = $image->store("businesses/custom-pages/{$this->business->id}/gallery", 'public');
         }
 
         foreach (array_slice($this->menuUploads, 0, 3 - count($this->page['menus'])) as $menu) {
             $this->page['menus'][] = [
                 'name' => $menu->getClientOriginalName(),
-                'path' => $menu->store('businesses/custom-pages/menus', 'public'),
+                'path' => $menu->store("businesses/custom-pages/{$this->business->id}/menus", 'public'),
             ];
         }
 
@@ -205,7 +216,10 @@ class extends Component
         if ($oldHero && $oldHero !== $this->page['hero_image']) {
             $obsolete[] = $oldHero;
         }
-        Storage::disk('public')->delete($obsolete);
+        Storage::disk('public')->delete(array_values(array_filter(
+            $obsolete,
+            fn (string $path): bool => $this->isOwnedAssetPath($path),
+        )));
 
         $this->heroImage = null;
         $this->galleryUploads = [];
@@ -220,6 +234,47 @@ class extends Component
                 && ($this->business->user_id === Auth::id() || Auth::user()?->is_admin || Auth::user()?->is_super_admin),
             403
         );
+    }
+
+    private function assertAttachedAssetsBelongToBusiness(): void
+    {
+        $saved = is_array($this->business->custom_page) ? $this->business->custom_page : [];
+        $savedGallery = is_array($saved['gallery'] ?? null)
+            ? $saved['gallery']
+            : $this->business->availableFoodPhotos();
+        $savedGallery = array_values(array_filter($savedGallery, 'is_string'));
+        $savedMenus = collect(is_array($saved['menus'] ?? null) ? $saved['menus'] : [])
+            ->filter(fn (mixed $menu): bool => is_array($menu) && is_string($menu['path'] ?? null))
+            ->pluck('path')
+            ->all();
+        $savedHero = is_string($saved['hero_image'] ?? null) ? $saved['hero_image'] : null;
+
+        if (array_diff($this->page['gallery'], $savedGallery) !== []) {
+            throw ValidationException::withMessages([
+                'page.gallery' => 'Gallery images must already belong to this business.',
+            ]);
+        }
+
+        $menuPaths = collect($this->page['menus'])->pluck('path')->all();
+        if (array_diff($menuPaths, $savedMenus) !== []) {
+            throw ValidationException::withMessages([
+                'page.menus' => 'Menus must already belong to this business.',
+            ]);
+        }
+
+        if ($this->page['hero_image'] !== $savedHero) {
+            throw ValidationException::withMessages([
+                'page.hero_image' => 'The hero image must already belong to this business.',
+            ]);
+        }
+    }
+
+    private function isOwnedAssetPath(string $path): bool
+    {
+        return preg_match(
+            '#^businesses/custom-pages/'.preg_quote((string) $this->business->id, '#').'/(?:hero|gallery|menus)/[A-Za-z0-9._-]+$#',
+            $path,
+        ) === 1;
     }
 
     private function persistSectionOrder(): void

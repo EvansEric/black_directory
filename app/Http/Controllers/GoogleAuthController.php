@@ -5,6 +5,7 @@ namespace App\Http\Controllers;
 use App\Services\AccountSession;
 use App\Services\GoogleAuthenticator;
 use App\Services\PendingPlanSelection;
+use App\Services\SafeRedirect;
 use App\Services\SubscriptionGating;
 use App\Services\TwoFactorAuthentication;
 use Illuminate\Http\RedirectResponse;
@@ -22,8 +23,11 @@ class GoogleAuthController extends Controller
         return Socialite::driver('google')->redirect();
     }
 
-    public function callback(GoogleAuthenticator $authenticator, TwoFactorAuthentication $twoFactor): RedirectResponse
-    {
+    public function callback(
+        GoogleAuthenticator $authenticator,
+        TwoFactorAuthentication $twoFactor,
+        SafeRedirect $safeRedirect,
+    ): RedirectResponse {
         if (! $this->isConfigured()) {
             return $this->notConfigured();
         }
@@ -43,10 +47,10 @@ class GoogleAuthController extends Controller
         $selection = app(PendingPlanSelection::class);
 
         if ($selection->exists() && SubscriptionGating::ownerHasVerifiedBusiness($user)) {
-            $destination = route('pricing');
+            $destination = route('pricing', absolute: false);
         } else {
             $selection->forget();
-            $destination = redirect()->intended(route('home'))->getTargetUrl();
+            $destination = $safeRedirect->internal(redirect()->getIntendedUrl(), route('home', absolute: false));
         }
 
         if ($twoFactor->isEnabled($user)) {

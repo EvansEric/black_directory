@@ -115,4 +115,5 @@ Route::get('/auth/google/callback', [GoogleAuthController::class, 'callback'])->
 
 Route::get('/reset-password/{token}', [PasswordResetController::class, 'create'])->name('password.reset');
 Route::post('/reset-password', [PasswordResetController::class, 'store'])
-    ->middleware('recaptcha:password_reset')->name('password.update');
+    ->middleware(['throttle:5,1', 'auth-action-limit:password-reset-submit,5', 'recaptcha:password_reset'])
+    ->name('password.update');

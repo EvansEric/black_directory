@@ -1,6 +1,7 @@
 <?php
 
 use App\Services\AccountDeletionService;
+use App\Services\AuthActionRateLimiter;
 use App\Services\TwoFactorAuthentication;
 use Illuminate\Support\Facades\Auth;
 use Illuminate\Support\Facades\Session;
@@ -72,6 +73,9 @@ class extends Component
     {
         $user = Auth::user();
         abort_unless($user && ! $twoFactor->isEnabled($user), 403);
+        if (! $this->allowTwoFactorAction($user->getKey(), 'enroll')) {
+            return;
+        }
 
         $enrollment = $twoFactor->createEnrollment($user);
         session(['two_factor.enrollment_secret' => $enrollment['secret']]);
@@ -88,11 +92,16 @@ class extends Component
 
     public function confirmTwoFactor(TwoFactorAuthentication $twoFactor): void
     {
+        $user = Auth::user();
+        abort_unless($user, 403);
+        if (! $this->allowTwoFactorAction($user->getKey(), 'confirm')) {
+            return;
+        }
+
         $this->validate([
             'twoFactorConfirmation' => ['required', 'digits:6'],
         ]);
 
-        $user = Auth::user();
         $secret = session('two_factor.enrollment_secret');
         abort_unless($user && is_string($secret), 403);
 
@@ -113,12 +122,15 @@ class extends Component
 
     public function disableTwoFactor(TwoFactorAuthentication $twoFactor): void
     {
+        $user = Auth::user();
+        abort_unless($user, 403);
+        if (! $this->allowTwoFactorAction($user->getKey(), 'disable')) {
+            return;
+        }
+
         $this->validate([
             'twoFactorActionCode' => ['required', 'string', 'min:6'],
         ]);
-
-        $user = Auth::user();
-        abort_unless($user, 403);
 
         if (! $twoFactor->disable($user, $this->twoFactorActionCode)) {
             $this->addError('twoFactorActionCode', 'The authentication code is invalid.');
@@ -132,12 +144,16 @@ class extends Component
 
     public function regenerateRecoveryCodes(TwoFactorAuthentication $twoFactor): void
     {
+        $user = Auth::user();
+        abort_unless($user, 403);
+        if (! $this->allowTwoFactorAction($user->getKey(), 'recovery-codes')) {
+            return;
+        }
+
         $this->validate([
             'twoFactorActionCode' => ['required', 'string', 'min:6'],
         ]);
 
-        $user = Auth::user();
-        abort_unless($user, 403);
         $codes = $twoFactor->regenerateRecoveryCodes($user, $this->twoFactorActionCode);
 
         if ($codes === []) {
@@ -163,6 +179,22 @@ class extends Component
         Session::regenerateToken();
 
         $this->redirect('/', navigate: true);
+    }
+
+    private function allowTwoFactorAction(int|string $userId, string $action): bool
+    {
+        if (app(AuthActionRateLimiter::class)->allow(
+            "two-factor-{$action}",
+            (string) $userId,
+            request(),
+            10,
+        )) {
+            return true;
+        }
+
+        $this->dispatch('toastr', message: 'Too many security-setting attempts. Please wait a minute and try again.');
+
+        return false;
     }
 };
 ?>

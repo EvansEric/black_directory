@@ -2,8 +2,10 @@
 
 use App\Models\User;
 use App\Services\AccountSession;
+use App\Services\AuthActionRateLimiter;
 use App\Services\PendingPlanSelection;
 use App\Services\Recaptcha;
+use App\Services\SafeRedirect;
 use App\Services\SubscriptionGating;
 use App\Services\TwoFactorAuthentication;
 use Illuminate\Auth\Events\Registered;
@@ -33,6 +35,13 @@ new class extends Component
     public function requestPasswordReset(string $recaptchaToken = ''): void
     {
         $this->forgotMessage = '';
+
+        if (! app(AuthActionRateLimiter::class)->allow('password-reset', $this->forgotEmail, request(), 3)) {
+            $this->addError('forgotEmail', 'Too many reset requests. Please wait a minute and try again.');
+
+            return;
+        }
+
         app(Recaptcha::class)->verifyOrFail($recaptchaToken, 'password_reset_request', request());
 
         $credentials = $this->validate([
@@ -58,6 +67,12 @@ new class extends Component
 
     public function login(string $recaptchaToken = ''): void
     {
+        if (! app(AuthActionRateLimiter::class)->allow('login', $this->loginEmail, request(), 5)) {
+            $this->addError('loginEmail', 'Too many sign-in attempts. Please wait a minute and try again.');
+
+            return;
+        }
+
         app(Recaptcha::class)->verifyOrFail($recaptchaToken, 'auth_login', request());
 
         $credentials = $this->validate([
@@ -110,6 +125,12 @@ new class extends Component
 
     public function register(string $recaptchaToken = ''): void
     {
+        if (! app(AuthActionRateLimiter::class)->allow('register', $this->registerEmail, request(), 5)) {
+            $this->addError('registerEmail', 'Too many registration attempts. Please wait a minute and try again.');
+
+            return;
+        }
+
         app(Recaptcha::class)->verifyOrFail($recaptchaToken, 'auth_register', request());
 
         $data = $this->validate([
@@ -148,12 +169,12 @@ new class extends Component
         $selection = app(PendingPlanSelection::class);
 
         if ($selection->exists() && SubscriptionGating::ownerHasVerifiedBusiness($user ?? Auth::user())) {
-            return route('pricing');
+            return route('pricing', absolute: false);
         }
 
         $selection->forget();
 
-        return request()->header('Referer') ?? '/';
+        return app(SafeRedirect::class)->internal(request()->header('Referer'));
     }
 }; ?>
 

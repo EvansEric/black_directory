@@ -42,6 +42,11 @@ class extends Component
     public string $newUserPasswordConfirm = '';
     public bool $newUserIsAdmin = false;
 
+    public function boot(): void
+    {
+        abort_unless(Auth::user()?->is_admin, 403);
+    }
+
     public function mount(): void
     {
         abort_unless(Auth::check() && Auth::user()->is_admin, 403);
@@ -209,6 +214,8 @@ class extends Component
 
     public function saveAddUser(): void
     {
+        abort_unless(! $this->newUserIsAdmin || Auth::user()?->is_super_admin, 403);
+
         $this->validate([
             'newUserName' => 'required|string|max:255',
             'newUserEmail' => 'required|email|max:255|unique:users,email',
@@ -231,6 +238,7 @@ class extends Component
     public function openEditUserModal(int $userId): void
     {
         $user = User::findOrFail($userId);
+        $this->assertCanManageUser($user, allowSelf: false);
         $this->editingUserId = $userId;
         $this->editingUserName = $user->name;
         $this->editingUserEmail = $user->email;
@@ -255,6 +263,12 @@ class extends Component
         }
 
         $user = User::findOrFail($this->editingUserId);
+        $this->assertCanManageUser($user, allowSelf: false);
+
+        $roleChanged = $user->is_admin !== $this->editingUserIsAdmin;
+        abort_unless(! $roleChanged || Auth::user()?->is_super_admin, 403);
+        abort_if($user->is_super_admin && ! $this->editingUserIsAdmin, 403);
+
         $updateData = [];
 
         if (filled($this->editingUserPassword)) {
@@ -263,7 +277,12 @@ class extends Component
 
         $updateData['is_admin'] = $this->editingUserIsAdmin;
 
-        $user->update($updateData);
+        if (filled($this->editingUserPassword) || $roleChanged) {
+            $updateData['auth_session_version'] = $user->auth_session_version + 1;
+            $updateData['remember_token'] = Str::random(60);
+        }
+
+        $user->forceFill($updateData)->save();
 
         $this->editingUserId = null;
         $this->editingUserPassword = '';
@@ -284,17 +303,27 @@ class extends Component
 
     public function makeAdmin(int $userId): void
     {
+        abort_unless(Auth::user()?->is_super_admin, 403);
         $user = User::findOrFail($userId);
-        abort_unless(Auth::user()->is_admin, 403);
-        $user->update(['is_admin' => true]);
+        $this->assertCanManageUser($user);
+        $user->forceFill([
+            'is_admin' => true,
+            'auth_session_version' => $user->auth_session_version + 1,
+            'remember_token' => Str::random(60),
+        ])->save();
         session()->flash('status', "{$user->name} is now an admin.");
     }
 
     public function toggleUserStatus(int $userId): void
     {
-        abort_unless(Auth::user()->is_admin, 403);
         $user = DB::transaction(function () use ($userId): User {
             $user = User::query()->lockForUpdate()->findOrFail($userId);
+            $this->assertCanManageUser($user, allowSelf: false);
+
+            if ($user->is_active && $user->is_super_admin) {
+                $this->assertNotLastSuperAdmin($user, activeOnly: true);
+            }
+
             $user->is_active = ! $user->is_active;
 
             if (! $user->is_active) {
@@ -313,8 +342,8 @@ class extends Component
     public function deleteUser(int $userId, AccountDeletionService $accounts): void
     {
         $user = User::findOrFail($userId);
-        abort_unless(Auth::user()->is_admin, 403);
-        abort_if($user->id === Auth::id(), 403);
+        $this->assertCanManageUser($user, allowSelf: false);
+        $this->assertNotLastSuperAdmin($user);
         $accounts->delete($user);
         session()->flash('status', 'User deleted successfully.');
     }
@@ -339,16 +368,31 @@ class extends Component
     {
         abort_unless(Auth::user()->is_super_admin, 403);
         $user = User::findOrFail($userId);
-        $user->update(['is_super_admin' => true]);
+        $this->assertCanManageUser($user);
+
+        if (! $user->is_super_admin) {
+            $user->forceFill([
+                'is_admin' => true,
+                'is_super_admin' => true,
+                'auth_session_version' => $user->auth_session_version + 1,
+                'remember_token' => Str::random(60),
+            ])->save();
+        }
         session()->flash('status', "{$user->name} is now a super admin.");
     }
 
     public function removeAdmin(int $userId): void
     {
-        abort_unless(Auth::user()->is_admin, 403);
-        abort_if($userId === Auth::id(), 403);
+        abort_unless(Auth::user()?->is_super_admin, 403);
         $user = User::findOrFail($userId);
-        $user->update(['is_admin' => false, 'is_super_admin' => false]);
+        $this->assertCanManageUser($user, allowSelf: false);
+        $this->assertNotLastSuperAdmin($user);
+        $user->forceFill([
+            'is_admin' => false,
+            'is_super_admin' => false,
+            'auth_session_version' => $user->auth_session_version + 1,
+            'remember_token' => Str::random(60),
+        ])->save();
         session()->flash('status', 'Admin status removed from ' . $user->name);
     }
 
@@ -366,6 +410,30 @@ class extends Component
         $business = Business::findOrFail($businessId);
         $business->update(['is_verified' => false]);
         session()->flash('status', 'Business verification removed.');
+    }
+
+    private function assertCanManageUser(User $user, bool $allowSelf = true): void
+    {
+        $actor = Auth::user();
+        abort_unless($actor?->is_admin, 403);
+        abort_if(! $allowSelf && $user->is($actor), 403);
+        abort_if($user->is_super_admin && ! $actor->is_super_admin, 403);
+        abort_if($user->is_admin && ! $actor->is_super_admin && ! $user->is($actor), 403);
+    }
+
+    private function assertNotLastSuperAdmin(User $user, bool $activeOnly = false): void
+    {
+        if (! $user->is_super_admin) {
+            return;
+        }
+
+        $superAdmins = User::query()->where('is_super_admin', true);
+
+        if ($activeOnly) {
+            $superAdmins->where('is_active', true);
+        }
+
+        abort_if($superAdmins->count() <= 1, 403, 'At least one super admin must remain active.');
     }
 }; ?>
 
@@ -1031,16 +1099,18 @@ class extends Component
                                                                     <i class="fa-solid fa-crown"></i>
                                                                 </button>
                                                             @endif
-                                                            <button
-                                                                wire:click="removeAdmin({{ $admin->id }})"
-                                                                data-toastr-confirm="Remove admin from {{ $admin->name }}?"
-                                                                data-toastr-type="danger"
-                                                                data-toastr-confirm-label="Remove admin"
-                                                                class="rounded-lg bg-red-600 px-3 py-1.5 text-xs font-bold text-white hover:bg-red-500 transition"
-                                                                title="Remove Admin"
-                                                            >
-                                                                <i class="fa-solid fa-times mr-1"></i> Remove
-                                                            </button>
+                                                            @if (Auth::user()->is_super_admin)
+                                                                <button
+                                                                    wire:click="removeAdmin({{ $admin->id }})"
+                                                                    data-toastr-confirm="Remove admin from {{ $admin->name }}?"
+                                                                    data-toastr-type="danger"
+                                                                    data-toastr-confirm-label="Remove admin"
+                                                                    class="rounded-lg bg-red-600 px-3 py-1.5 text-xs font-bold text-white hover:bg-red-500 transition"
+                                                                    title="Remove Admin"
+                                                                >
+                                                                    <i class="fa-solid fa-times mr-1"></i> Remove
+                                                                </button>
+                                                            @endif
                                                         </div>
                                                     @else
                                                         <span class="text-xs text-slate-500 font-semibold">You</span>

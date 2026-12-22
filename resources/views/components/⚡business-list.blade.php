@@ -780,20 +780,56 @@ new class extends Component
                             @endif
                         </div>
 
-                        <div class="pt-3 border-t border-slate-100 flex items-center justify-between gap-2">
-                            @if ($business->is_claimed && $business->is_verified)
-                                <span class="text-xs text-slate-400">Verified Black-Owned</span>
-                            @else
-                                <span></span>
+                        <div
+                            @if ($business->is_verified || ! $business->is_claimed)
+                                x-data="businessShare"
+                                data-business-share
+                                data-share-url="{{ route('businesses.show', $business) }}"
+                                data-share-title="{{ $business->name }}"
+                                @click.stop
+                                @click.outside="open = false"
+                                @keydown.escape.stop="open = false; $refs.shareButton.focus()"
                             @endif
-                            <div class="flex items-center space-x-2">
-                                @if ($business->phone)
-                                    <a href="tel:{{ $business->phone }}" class="text-xs font-bold text-amber-600 hover:text-amber-700 flex items-center space-x-1">
-                                        <span>Call</span>
-                                        <i class="fa-solid fa-phone text-[10px]"></i>
-                                    </a>
+                            class="border-t border-slate-100 pt-3"
+                        >
+                            <div class="flex items-center justify-between gap-2">
+                                @if ($business->is_claimed && $business->is_verified)
+                                    <span class="text-xs text-slate-400">Verified Black-Owned</span>
+                                @else
+                                    <span></span>
                                 @endif
+                                <div class="flex items-center gap-3">
+                                    @if ($business->is_verified || ! $business->is_claimed)
+                                        <button type="button" x-ref="shareButton" @click="open = !open" :aria-expanded="open" aria-label="Share {{ $business->name }}" class="inline-flex items-center gap-1 text-xs font-bold text-slate-600 hover:text-amber-700">
+                                            <i class="fa-solid fa-share-nodes" aria-hidden="true"></i> Share
+                                        </button>
+                                    @endif
+                                    @if ($business->phone)
+                                        <a href="tel:{{ $business->phone }}" class="text-xs font-bold text-amber-600 hover:text-amber-700 flex items-center space-x-1">
+                                            <span>Call</span>
+                                            <i class="fa-solid fa-phone text-[10px]"></i>
+                                        </a>
+                                    @endif
+                                </div>
                             </div>
+                            @if ($business->is_verified || ! $business->is_claimed)
+                                <div x-show="open" x-cloak class="mt-3 space-y-3 rounded-xl bg-slate-50 p-3" aria-label="Sharing options for {{ $business->name }}">
+                                    <div class="flex flex-wrap gap-2">
+                                        <a href="https://www.facebook.com/sharer/sharer.php?u={{ rawurlencode(route('businesses.show', $business)) }}" target="_blank" rel="noopener noreferrer" class="rounded-lg border border-slate-200 bg-white px-3 py-2 text-xs font-semibold text-slate-700 hover:border-amber-400">
+                                            <i class="fa-brands fa-facebook" aria-hidden="true"></i> Facebook
+                                        </a>
+                                        <button type="button" x-show="canShare" @click="share()" class="rounded-lg border border-slate-200 bg-white px-3 py-2 text-xs font-semibold text-slate-700 hover:border-amber-400">Share to apps</button>
+                                        <button type="button" @click="copy()" class="rounded-lg border border-slate-200 bg-white px-3 py-2 text-xs font-semibold text-slate-700 hover:border-amber-400">Copy link</button>
+                                    </div>
+                                    <p class="text-xs text-slate-500">Instagram and TikTok may appear in your device's share sheet; availability varies.</p>
+                                    <label class="block text-xs font-semibold text-slate-600">
+                                        Listing link
+                                        <input type="text" readonly value="{{ route('businesses.show', $business) }}" @click="$el.select()" class="mt-1 w-full rounded-lg border border-slate-200 bg-white px-2 py-1 text-xs text-slate-600">
+                                    </label>
+                                    <p x-show="copied" x-cloak role="status" class="text-xs text-emerald-700">Link copied.</p>
+                                    <p x-show="error" x-cloak x-text="error" role="alert" class="text-xs text-red-700"></p>
+                                </div>
+                            @endif
                         </div>
                     </div>
                 </div>

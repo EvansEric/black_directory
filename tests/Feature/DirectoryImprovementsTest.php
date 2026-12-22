@@ -125,6 +125,22 @@ it('uses the public profile and direct website for unclaimed admin-seeded listin
     $this->get(route('sitemap.businesses', 1))->assertSee(route('businesses.show', $seed))->assertDontSee(route('business.link', $seed->custom_slug));
 });
 
+it('offers share links for public listings but not pending private listings', function () {
+    $owner = User::factory()->create();
+    $verified = directoryBusiness(['name' => 'Verified Shop']);
+    $unclaimed = directoryBusiness(['name' => 'Unclaimed Shop', 'is_claimed' => false]);
+    $pending = directoryBusiness(['user_id' => $owner->id, 'name' => 'Pending Shop', 'is_verified' => false]);
+
+    Livewire::actingAs($owner)->test('business-list')
+        ->assertSeeHtml('data-share-url="'.route('businesses.show', $verified).'"')
+        ->assertSeeHtml('data-share-url="'.route('businesses.show', $unclaimed).'"')
+        ->assertSeeHtml('https://www.facebook.com/sharer/sharer.php?u='.rawurlencode(route('businesses.show', $verified)))
+        ->assertSee('Share to apps')
+        ->assertSee('Copy link')
+        ->assertSee($pending->name)
+        ->assertDontSeeHtml('data-share-url="'.route('businesses.show', $pending).'"');
+});
+
 it('keeps claim transfers within listing limits', function () {
     $claimant = User::factory()->create();
     directoryBusiness(['user_id' => $claimant->id]);

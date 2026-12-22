@@ -70,7 +70,7 @@ class SeoMetadata
                     155
                 );
                 if (filled($customPage['hero_image'] ?? null)) {
-                    $image = asset('storage/'.$customPage['hero_image']);
+                    $image = app(CustomPageAssets::class)->url($business, $customPage['hero_image']);
                 }
             } else {
                 $title = "{$business->name} | {$business->category} in {$business->location} | Noir Directory";

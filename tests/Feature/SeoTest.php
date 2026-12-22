@@ -2,6 +2,7 @@
 
 use App\Models\Business;
 use App\Models\User;
+use Illuminate\Support\Facades\Storage;
 
 function seoBusiness(array $attributes = []): Business
 {
@@ -165,6 +166,23 @@ it('indexes Pro custom pages as the primary business landing page', function () 
 
     $sitemap = simplexml_load_string($this->get(route('sitemap.businesses', 1))->assertOk()->getContent());
     expect((string) $sitemap->url->loc)->toBe($customUrl);
+});
+
+it('uses the public business image disk for custom page social preview images', function () {
+    config()->set('filesystems.business_image_disk', 'social-images');
+    Storage::fake('social-images', ['url' => 'https://images.example.test']);
+    $business = seoBusiness([
+        'custom_slug' => 'coffee-preview',
+        'subscription_tier' => 'pro',
+        'subscription_status' => 'active',
+        'subscription_ends_at' => now()->addMonth(),
+    ]);
+    $path = "businesses/custom-pages/{$business->id}/published/hero/coffee.jpg";
+    $business->update(['custom_page' => ['hero_image' => $path]]);
+
+    $this->get(route('business.link', $business->custom_slug))
+        ->assertOk()
+        ->assertSee('<meta property="og:image" content="https://images.example.test/'.$path.'">', false);
 });
 
 it('does not publish unverified profiles even to their owners', function () {

@@ -7,10 +7,10 @@ use Illuminate\Http\Middleware\TrustProxies;
 class TrustConfiguredProxies extends TrustProxies
 {
     /**
-     * @return array<int, string>
+     * @return array<int, string>|null
      */
-    protected function proxies(): array
+    protected function proxies(): ?array
     {
-        return config('app.trusted_proxies') ?: ['127.0.0.1', '::1'];
+        return config('app.trusted_proxies') ?: (laravel_cloud() ? null : ['127.0.0.1', '::1']);
     }
 }

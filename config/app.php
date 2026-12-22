@@ -55,7 +55,7 @@ return [
     'url' => env('APP_URL', 'http://localhost'),
     'trusted_proxies' => array_values(array_filter(array_map(
         'trim',
-        explode(',', (string) env('TRUSTED_PROXIES', '127.0.0.1,::1')),
+        explode(',', (string) env('TRUSTED_PROXIES', '')),
     ))),
     'trusted_hosts' => array_values(array_filter(array_map(
         fn (string $host): string => '^'.preg_quote(strtolower(trim($host)), '/').'$',

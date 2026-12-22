@@ -2,6 +2,7 @@
 
 use App\Models\Business;
 use App\Models\User;
+use App\Services\CustomPageAssets;
 use App\Services\CustomPageContent;
 use App\Services\CustomPageSanitizer;
 use Illuminate\Http\UploadedFile;
@@ -135,6 +136,147 @@ it('does not show a success toast when the custom page is invalid', function () 
         ->assertNotDispatched('toastr');
 });
 
+it('saves and reloads a draft without publishing, then publishes it', function () {
+    $business = customPageBusiness(['custom_page' => ['hero_title' => 'Live title']]);
+
+    Livewire::actingAs($business->user)
+        ->test('pages::custom-page-editor', ['business' => $business])
+        ->set('page.hero_title', 'Draft title')
+        ->call('saveDraft')
+        ->assertHasNoErrors()
+        ->assertDispatched('toastr', message: 'Your draft has been saved.');
+
+    expect($business->fresh()->custom_page['hero_title'])->toBe('Live title')
+        ->and($business->fresh()->custom_page_draft['hero_title'])->toBe('Draft title');
+
+    $this->get(route('business.link', $business->custom_slug))
+        ->assertSee('Live title')->assertDontSee('Draft title');
+
+    Livewire::actingAs($business->user)
+        ->test('pages::custom-page-editor', ['business' => $business->fresh()])
+        ->assertSet('page.hero_title', 'Draft title')
+        ->call('save')->assertHasNoErrors();
+
+    expect($business->fresh()->custom_page_draft)->toBeNull();
+    $this->get(route('business.link', $business->custom_slug))->assertSee('Draft title');
+});
+
+it('restricts saved draft previews and disables caching and analytics', function () {
+    $business = customPageBusiness([
+        'custom_page' => ['hero_title' => 'Live title'],
+        'custom_page_draft' => ['hero_title' => 'Private title'],
+    ]);
+    $url = route('businesses.custom-page.preview', $business);
+
+    $this->get($url)->assertRedirect(route('login'));
+    $this->actingAs(User::factory()->create())->get($url)->assertForbidden();
+    $this->actingAs($business->user)->get($url)
+        ->assertOk()
+        ->assertHeader('Cache-Control', 'no-store, private')
+        ->assertHeader('X-Robots-Tag', 'noindex, nofollow')
+        ->assertHeader('X-Frame-Options', 'SAMEORIGIN')
+        ->assertSee('Private title')
+        ->assertDontSee('Live title')
+        ->assertDontSee('googletagmanager.com')
+        ->assertDontSee('data-business-analytics');
+
+    $business->update(['custom_page_draft' => null]);
+    $this->get($url)->assertSee('Live title');
+});
+
+it('keeps draft uploads private until publishing and removes replaced files', function () {
+    Storage::fake('local');
+    Storage::fake('public');
+    $business = customPageBusiness();
+
+    Livewire::actingAs($business->user)
+        ->test('pages::custom-page-editor', ['business' => $business])
+        ->set('heroImage', UploadedFile::fake()->image('first.jpg'))
+        ->call('saveDraft')->assertHasNoErrors();
+
+    $first = $business->fresh()->custom_page_draft['hero_image'];
+    Storage::disk('local')->assertExists($first);
+    Storage::disk('public')->assertMissing($first);
+    $assetUrl = app(CustomPageAssets::class)->url($business, $first);
+
+    $this->get($assetUrl)->assertOk()->assertHeader('Cache-Control', 'no-store, private');
+    $this->actingAs(User::factory()->create())->get($assetUrl)->assertForbidden();
+    $this->actingAs($business->user);
+
+    Livewire::test('pages::custom-page-editor', ['business' => $business->fresh()])
+        ->set('heroImage', UploadedFile::fake()->image('second.jpg'))
+        ->call('saveDraft')->assertHasNoErrors();
+
+    $second = $business->fresh()->custom_page_draft['hero_image'];
+    Storage::disk('local')->assertMissing($first);
+    $this->get($assetUrl)->assertNotFound();
+
+    Livewire::test('pages::custom-page-editor', ['business' => $business->fresh()])
+        ->call('save')->assertHasNoErrors();
+
+    $published = $business->fresh()->custom_page['hero_image'];
+    Storage::disk('public')->assertExists($published);
+    Storage::disk('local')->assertMissing($second);
+    expect($published)->not->toBe($second);
+});
+
+it('cleans up copied files when publishing a draft fails', function () {
+    Storage::fake('local');
+    Storage::fake('public');
+    $business = customPageBusiness(['custom_page' => ['hero_title' => 'Live title']]);
+    $first = "businesses/custom-pages/{$business->id}/draft/gallery/first.jpg";
+    $missing = "businesses/custom-pages/{$business->id}/draft/gallery/missing.jpg";
+    Storage::disk('local')->put($first, 'image');
+    $business->update(['custom_page_draft' => [
+        'hero_title' => 'Draft title',
+        'gallery' => [$first, $missing],
+    ]]);
+
+    expect(fn () => Livewire::actingAs($business->user)
+        ->test('pages::custom-page-editor', ['business' => $business->fresh()])
+        ->call('save'))->toThrow(RuntimeException::class);
+
+    expect($business->fresh()->custom_page['hero_title'])->toBe('Live title')
+        ->and($business->fresh()->custom_page_draft['hero_title'])->toBe('Draft title');
+    Storage::disk('public')->assertMissing("businesses/custom-pages/{$business->id}/published/gallery/first.jpg");
+    Storage::disk('local')->assertExists($first);
+});
+
+it('publishes new assets to the configured public business image disk', function () {
+    Storage::fake('local');
+    Storage::fake('public');
+    Storage::fake('s3');
+    config()->set('filesystems.business_image_disk', 's3');
+    $business = customPageBusiness();
+
+    Livewire::actingAs($business->user)
+        ->test('pages::custom-page-editor', ['business' => $business])
+        ->set('heroImage', UploadedFile::fake()->image('hero.jpg'))
+        ->call('save')->assertHasNoErrors();
+
+    $path = $business->fresh()->custom_page['hero_image'];
+    Storage::disk('s3')->assertExists($path);
+    Storage::disk('public')->assertMissing($path);
+    $this->get(route('business.link', $business->custom_slug))
+        ->assertSee(Storage::disk('s3')->url($path), false);
+
+    $business->fresh()->delete();
+    Storage::disk('s3')->assertMissing($path);
+});
+
+it('removes private draft uploads when the business is deleted', function () {
+    Storage::fake('local');
+    Storage::fake('public');
+    $business = customPageBusiness();
+    $path = "businesses/custom-pages/{$business->id}/draft/hero/photo.jpg";
+    Storage::disk('local')->put($path, 'image');
+    $business->update(['custom_page_draft' => ['hero_image' => $path]]);
+
+    $business->delete();
+
+    Storage::disk('local')->assertMissing($path);
+});
+
 it('rejects custom page asset paths not already attached to this business', function () {
     Storage::fake('public');
     $business = customPageBusiness([
@@ -208,7 +350,7 @@ it('limits each custom page to three menus', function () {
         ->assertHasErrors(['menuUploads']);
 });
 
-it('updates section visibility in real time', function () {
+it('keeps section visibility changes in the editor until the draft is saved and published', function () {
     $business = customPageBusiness([
         'custom_page' => [
             'custom_html' => '<h2>Real-time HTML</h2>',
@@ -216,30 +358,27 @@ it('updates section visibility in real time', function () {
         ],
     ]);
 
-    Livewire::actingAs($business->user)
+    $editor = Livewire::actingAs($business->user)
         ->test('pages::custom-page-editor', ['business' => $business])
         ->assertSeeHtml('wire:model="page.custom_html"')
         ->set('page.enabled.html', false)
-        ->assertDispatched('custom-page-sections-updated', slug: 'custom-shop')
         ->assertDontSeeHtml('wire:model="page.custom_html"');
 
-    expect($business->fresh()->custom_page['enabled']['html'])->toBeFalse();
-
-    $this->get(route('business.link', $business->custom_slug))
-        ->assertOk()
-        ->assertDontSee('Real-time HTML');
-
-    Livewire::actingAs($business->user)
-        ->test('pages::custom-page-editor', ['business' => $business])
-        ->set('page.enabled.html', true)
-        ->assertDispatched('custom-page-sections-updated', slug: 'custom-shop');
+    expect($business->fresh()->custom_page['enabled']['html'])->toBeTrue();
+    $editor->call('saveDraft')->assertHasNoErrors();
+    expect($business->fresh()->custom_page_draft['enabled']['html'])->toBeFalse();
 
     $this->get(route('business.link', $business->custom_slug))
         ->assertOk()
         ->assertSee('Real-time HTML');
+
+    $editor->call('save')->assertHasNoErrors();
+    $this->get(route('business.link', $business->custom_slug))
+        ->assertOk()
+        ->assertDontSee('Real-time HTML');
 });
 
-it('updates gallery lightbox mode in real time', function () {
+it('saves gallery lightbox mode as a draft without changing the live page', function () {
     $business = customPageBusiness([
         'custom_page' => [
             'gallery' => ['businesses/custom-pages/gallery/photo.jpg'],
@@ -250,16 +389,17 @@ it('updates gallery lightbox mode in real time', function () {
         ->test('pages::custom-page-editor', ['business' => $business])
         ->assertSet('page.gallery_lightbox', false)
         ->set('page.gallery_lightbox', true)
-        ->assertDispatched('custom-page-sections-updated', slug: 'custom-shop');
+        ->call('saveDraft')
+        ->assertHasNoErrors();
 
-    expect($business->fresh()->custom_page['gallery_lightbox'])->toBeTrue();
+    expect($business->fresh()->custom_page_draft['gallery_lightbox'])->toBeTrue();
 
     $this->get(route('business.link', $business->custom_slug))
         ->assertOk()
-        ->assertSeeHtml('data-custom-gallery-lightbox');
+        ->assertDontSeeHtml('data-custom-gallery-lightbox');
 });
 
-it('persists section order immediately from drag and arrow controls', function () {
+it('saves section order from drag and arrow controls only when requested', function () {
     $business = customPageBusiness();
 
     Livewire::actingAs($business->user)
@@ -267,19 +407,20 @@ it('persists section order immediately from drag and arrow controls', function (
         ->assertSeeHtml('wire:sort="moveSectionTo"')
         ->assertSeeHtml('style="order: 0"')
         ->call('moveSectionTo', 'reviews', 1)
-        ->assertDispatched('custom-page-sections-updated', slug: 'custom-shop')
         ->assertSet('page.sections.1', 'reviews')
-        ->assertSeeHtml('data-builder-section="reviews" style="order: 1"');
+        ->assertSeeHtml('data-builder-section="reviews" style="order: 1"')
+        ->call('saveDraft')->assertHasNoErrors();
 
-    expect($business->fresh()->custom_page['sections'][1])->toBe('reviews');
+    expect($business->fresh()->custom_page)->toBeNull()
+        ->and($business->fresh()->custom_page_draft['sections'][1])->toBe('reviews');
 
     Livewire::actingAs($business->user)
         ->test('pages::custom-page-editor', ['business' => $business->fresh()])
         ->call('moveSection', 'reviews', 1)
-        ->assertDispatched('custom-page-sections-updated', slug: 'custom-shop')
-        ->assertSet('page.sections.2', 'reviews');
+        ->assertSet('page.sections.2', 'reviews')
+        ->call('saveDraft')->assertHasNoErrors();
 
-    expect($business->fresh()->custom_page['sections'][2])->toBe('reviews');
+    expect($business->fresh()->custom_page_draft['sections'][2])->toBe('reviews');
 
     Livewire::actingAs($business->user)
         ->test('pages::custom-page-editor', ['business' => $business->fresh()])
@@ -343,20 +484,20 @@ it('shows business YouTube videos as a configurable custom page section', functi
         ->assertSeeHtml('data-builder-section="videos"')
         ->assertSee('youtube-nocookie.com/embed/dQw4w9WgXcQ', false)
         ->set('page.enabled.videos', false)
-        ->assertDispatched('custom-page-sections-updated', slug: 'custom-shop');
+        ->call('saveDraft')->assertHasNoErrors();
+
+    $this->get(route('business.link', $business->custom_slug))
+        ->assertOk()
+        ->assertSeeHtml('data-custom-page-videos');
+
+    Livewire::actingAs($business->user)
+        ->test('pages::custom-page-editor', ['business' => $business->fresh()])
+        ->assertSet('page.enabled.videos', false)
+        ->call('save')->assertHasNoErrors();
 
     $this->get(route('business.link', $business->custom_slug))
         ->assertOk()
         ->assertDontSeeHtml('data-custom-page-videos');
-
-    Livewire::actingAs($business->user)
-        ->test('pages::custom-page-editor', ['business' => $business->fresh()])
-        ->set('page.enabled.videos', true);
-
-    $this->get(route('business.link', $business->custom_slug))
-        ->assertOk()
-        ->assertSeeHtml('data-custom-page-videos')
-        ->assertSee('youtube-nocookie.com/embed/9bZkp7q19f0', false);
 });
 
 it('sanitizes custom HTML while retaining safe links', function () {

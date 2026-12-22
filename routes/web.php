@@ -11,6 +11,7 @@ use App\Http\Controllers\BusinessProfileController;
 use App\Http\Controllers\BusinessPromoQrController;
 use App\Http\Controllers\BusinessVCardController;
 use App\Http\Controllers\CollectionController;
+use App\Http\Controllers\CustomPagePreviewController;
 use App\Http\Controllers\GoogleAuthController;
 use App\Http\Controllers\PasswordResetController;
 use App\Http\Controllers\PlacesAutocompleteController;
@@ -46,6 +47,10 @@ Route::get('/businesses/{business}/vcard', BusinessVCardController::class)->name
 Route::livewire('/businesses/{business}/custom-page/edit', 'pages::custom-page-editor')
     ->middleware('auth')
     ->name('businesses.custom-page.edit');
+Route::middleware('auth')->prefix('/businesses/{business}/custom-page')->name('businesses.custom-page.')->group(function () {
+    Route::get('/preview', [CustomPagePreviewController::class, 'show'])->name('preview');
+    Route::get('/draft-assets/{type}/{file}', [CustomPagePreviewController::class, 'asset'])->name('draft-asset');
+});
 Route::get('/businesses/{business}/reviews', [ReviewController::class, 'index'])->name('reviews.index');
 
 Route::middleware('admin')->prefix('admin')->name('admin.')->group(function () {

@@ -1,10 +1,12 @@
 <?php
 
 use App\Models\Business;
+use App\Services\CustomPageAssets;
 use App\Services\CustomPageContent;
 use App\Services\CustomPageSanitizer;
 use Illuminate\Support\Facades\Auth;
-use Illuminate\Support\Facades\Storage;
+use Illuminate\Support\Facades\DB;
+use Illuminate\Validation\Rule;
 use Illuminate\Validation\ValidationException;
 use Livewire\Attributes\Layout;
 use Livewire\Attributes\Title;
@@ -30,15 +32,10 @@ class extends Component
 
     public function mount(Business $business, CustomPageContent $content): void
     {
-        abort_unless(
-            Auth::user()
-                && ($business->user_id === Auth::id() || Auth::user()->is_admin || Auth::user()->is_super_admin)
-                && $business->canAccessCustomPage(),
-            403
-        );
+        abort_unless($business->canEditCustomPage(Auth::user()), 403);
 
         $this->business = $business;
-        $this->page = $content->forBusiness($business);
+        $this->page = $content->forDraft($business);
     }
 
     protected function rules(): array
@@ -57,6 +54,10 @@ class extends Component
             'page.gallery' => ['array', 'max:8'],
             'page.gallery.*' => ['required', 'string', 'max:500'],
             'page.gallery_lightbox' => ['boolean'],
+            'page.sections' => ['required', 'array'],
+            'page.sections.*' => ['required', 'string', 'distinct', Rule::in(CustomPageContent::SECTIONS)],
+            'page.enabled' => ['required', 'array:'.implode(',', CustomPageContent::SECTIONS)],
+            'page.enabled.*' => ['boolean'],
             'page.menus' => ['array', 'max:3'],
             'page.menus.*.name' => ['required', 'string', 'max:255'],
             'page.menus.*.path' => ['required', 'string', 'max:500'],
@@ -81,8 +82,6 @@ class extends Component
 
         [$this->page['sections'][$index], $this->page['sections'][$target]] =
             [$this->page['sections'][$target], $this->page['sections'][$index]];
-
-        $this->persistSectionOrder();
     }
 
     public function moveSectionTo(string $section, int $position): void
@@ -110,24 +109,11 @@ class extends Component
         array_splice($sections, $currentPosition, 1);
         array_splice($sections, $targetPosition, 0, [$section]);
         $this->page['sections'] = array_values($sections);
-
-        $this->persistSectionOrder();
     }
 
     public function updatedPage(mixed $value, ?string $key = null): void
     {
         if (! is_string($key)) {
-            return;
-        }
-
-        if ($key === 'gallery_lightbox') {
-            $this->authorizeOwner();
-
-            $customPage = is_array($this->business->custom_page) ? $this->business->custom_page : [];
-            $customPage['gallery_lightbox'] = (bool) $value;
-            $this->business->update(['custom_page' => $customPage]);
-            $this->dispatch('custom-page-sections-updated', slug: $this->business->custom_slug);
-
             return;
         }
 
@@ -139,13 +125,6 @@ class extends Component
 
         $this->authorizeOwner();
         abort_unless(in_array($section, $this->page['sections'], true), 422);
-
-        $customPage = is_array($this->business->custom_page) ? $this->business->custom_page : [];
-        $customPage['enabled'] = is_array($customPage['enabled'] ?? null) ? $customPage['enabled'] : [];
-        $customPage['enabled'][$section] = (bool) $value;
-
-        $this->business->update(['custom_page' => $customPage]);
-        $this->dispatch('custom-page-sections-updated', slug: $this->business->custom_slug);
     }
 
     public function removeGalleryImage(int $index): void
@@ -162,13 +141,20 @@ class extends Component
         $this->page['menus'] = array_values($this->page['menus']);
     }
 
-    public function save(CustomPageSanitizer $sanitizer): void
+    public function saveDraft(CustomPageSanitizer $sanitizer, CustomPageAssets $assets): void
+    {
+        $this->persist($sanitizer, $assets, false);
+    }
+
+    public function save(CustomPageSanitizer $sanitizer, CustomPageAssets $assets): void
+    {
+        $this->persist($sanitizer, $assets, true);
+    }
+
+    private function persist(CustomPageSanitizer $sanitizer, CustomPageAssets $assets, bool $publish): void
     {
         $this->authorizeOwner();
         $this->validate();
-        $this->business->refresh();
-        $this->assertAttachedAssetsBelongToBusiness();
-
         if (count($this->page['gallery']) + count($this->galleryUploads) > 8) {
             $this->addError('galleryUploads', 'Your page can contain no more than 8 gallery images.');
 
@@ -181,73 +167,98 @@ class extends Component
             return;
         }
 
-        $saved = is_array($this->business->custom_page) ? $this->business->custom_page : [];
-        $oldGallery = array_values(array_filter(
-            is_array($saved['gallery'] ?? null) ? $saved['gallery'] : [],
-            'is_string',
-        ));
-        $oldHero = is_string($saved['hero_image'] ?? null) ? $saved['hero_image'] : null;
-        $oldMenus = collect(is_array($saved['menus'] ?? null) ? $saved['menus'] : [])
-            ->filter(fn (mixed $menu): bool => is_array($menu) && is_string($menu['path'] ?? null))
-            ->pluck('path')
-            ->all();
+        $oldDraftPaths = [];
+        $oldPublishedPaths = [];
+        $newUploads = [];
+        $newPublishedPaths = [];
+        $page = $this->page;
 
-        if ($this->heroImage) {
-            $this->page['hero_image'] = $this->heroImage->store("businesses/custom-pages/{$this->business->id}/hero", 'public');
-        }
+        DB::transaction(function () use ($sanitizer, $assets, $publish, &$page, &$oldDraftPaths, &$oldPublishedPaths, &$newUploads, &$newPublishedPaths): void {
+            $this->business = Business::query()->lockForUpdate()->findOrFail($this->business->id);
+            $this->authorizeOwner();
+            $this->assertAttachedAssetsBelongToBusiness();
+            $oldDraftPaths = $assets->paths($this->business->custom_page_draft);
+            $oldPublishedPaths = $assets->paths($this->business->custom_page);
 
-        foreach (array_slice($this->galleryUploads, 0, 8 - count($this->page['gallery'])) as $image) {
-            $this->page['gallery'][] = $image->store("businesses/custom-pages/{$this->business->id}/gallery", 'public');
-        }
+            try {
+                if ($this->heroImage) {
+                    $page['hero_image'] = $newUploads[] = $assets->store($this->business, $this->heroImage, 'hero');
+                }
 
-        foreach (array_slice($this->menuUploads, 0, 3 - count($this->page['menus'])) as $menu) {
-            $this->page['menus'][] = [
-                'name' => $menu->getClientOriginalName(),
-                'path' => $menu->store("businesses/custom-pages/{$this->business->id}/menus", 'public'),
-            ];
-        }
+                foreach ($this->galleryUploads as $image) {
+                    $page['gallery'][] = $newUploads[] = $assets->store($this->business, $image, 'gallery');
+                }
 
-        $this->page['custom_html'] = $sanitizer->sanitize((string) $this->page['custom_html']);
-        $this->business->update(['custom_page' => $this->page]);
+                foreach ($this->menuUploads as $menu) {
+                    $page['menus'][] = [
+                        'name' => $menu->getClientOriginalName(),
+                        'path' => $newUploads[] = $assets->store($this->business, $menu, 'menus'),
+                    ];
+                }
 
-        $obsolete = array_values(array_diff($oldGallery, $this->page['gallery']));
-        $currentMenus = collect($this->page['menus'])->pluck('path')->filter()->all();
-        $obsolete = [...$obsolete, ...array_values(array_diff($oldMenus, $currentMenus))];
-        if ($oldHero && $oldHero !== $this->page['hero_image']) {
-            $obsolete[] = $oldHero;
-        }
-        Storage::disk('public')->delete(array_values(array_filter(
-            $obsolete,
-            fn (string $path): bool => $this->isOwnedAssetPath($path),
+                $page['custom_html'] = $sanitizer->sanitize((string) $page['custom_html']);
+
+                if ($publish) {
+                    $published = [];
+                    $publishPath = function (string $path) use ($assets, &$published, &$newPublishedPaths): string {
+                        return $published[$path] ??= $assets->publish($this->business, $path, $newPublishedPaths);
+                    };
+                    if ($page['hero_image']) {
+                        $page['hero_image'] = $publishPath($page['hero_image']);
+                    }
+                    $page['gallery'] = array_map($publishPath, $page['gallery']);
+                    foreach ($page['menus'] as &$menu) {
+                        $menu['path'] = $publishPath($menu['path']);
+                    }
+                    unset($menu);
+                }
+
+                if (! $this->business->update($publish
+                    ? ['custom_page' => $page, 'custom_page_draft' => null]
+                    : ['custom_page_draft' => $page])) {
+                    throw new \RuntimeException('The custom page could not be saved.');
+                }
+            } catch (\Throwable $exception) {
+                $assets->deletePublishedPaths($this->business, $newPublishedPaths);
+                $assets->deleteDraftPaths($this->business, $newUploads);
+                throw $exception;
+            }
+        });
+
+        $this->page = $page;
+        $assets->deleteDraftPaths($this->business, array_values(array_diff(
+            [...$oldDraftPaths, ...$newUploads],
+            $publish ? [] : $assets->paths($page),
         )));
+
+        if ($publish) {
+            $assets->deletePublishedPaths($this->business, array_values(array_diff($oldPublishedPaths, $assets->paths($page))));
+        }
 
         $this->heroImage = null;
         $this->galleryUploads = [];
         $this->menuUploads = [];
-        $this->dispatch('toastr', message: 'Your custom page has been published.');
+        $this->dispatch('toastr', message: $publish ? 'Your custom page has been published.' : 'Your draft has been saved.');
+        $this->dispatch($publish ? 'custom-page-sections-updated' : 'custom-page-draft-saved', slug: $this->business->custom_slug);
     }
 
     private function authorizeOwner(): void
     {
-        abort_unless(
-            $this->business->canAccessCustomPage()
-                && ($this->business->user_id === Auth::id() || Auth::user()?->is_admin || Auth::user()?->is_super_admin),
-            403
-        );
+        abort_unless($this->business->canEditCustomPage(Auth::user()), 403);
     }
 
     private function assertAttachedAssetsBelongToBusiness(): void
     {
         $saved = is_array($this->business->custom_page) ? $this->business->custom_page : [];
-        $savedGallery = is_array($saved['gallery'] ?? null)
-            ? $saved['gallery']
-            : $this->business->availableFoodPhotos();
+        $draft = is_array($this->business->custom_page_draft) ? $this->business->custom_page_draft : [];
+        $savedGallery = [...(is_array($saved['gallery'] ?? null) ? $saved['gallery'] : $this->business->availableFoodPhotos()),
+            ...(is_array($draft['gallery'] ?? null) ? $draft['gallery'] : [])];
         $savedGallery = array_values(array_filter($savedGallery, 'is_string'));
-        $savedMenus = collect(is_array($saved['menus'] ?? null) ? $saved['menus'] : [])
+        $savedMenus = collect([...(is_array($saved['menus'] ?? null) ? $saved['menus'] : []), ...(is_array($draft['menus'] ?? null) ? $draft['menus'] : [])])
             ->filter(fn (mixed $menu): bool => is_array($menu) && is_string($menu['path'] ?? null))
             ->pluck('path')
             ->all();
-        $savedHero = is_string($saved['hero_image'] ?? null) ? $saved['hero_image'] : null;
+        $savedHeroes = array_filter([$saved['hero_image'] ?? null, $draft['hero_image'] ?? null], 'is_string');
 
         if (array_diff($this->page['gallery'], $savedGallery) !== []) {
             throw ValidationException::withMessages([
@@ -262,38 +273,29 @@ class extends Component
             ]);
         }
 
-        if ($this->page['hero_image'] !== $savedHero) {
+        if ($this->page['hero_image'] !== null && ! in_array($this->page['hero_image'], $savedHeroes, true)) {
             throw ValidationException::withMessages([
                 'page.hero_image' => 'The hero image must already belong to this business.',
             ]);
         }
     }
 
-    private function isOwnedAssetPath(string $path): bool
-    {
-        return preg_match(
-            '#^businesses/custom-pages/'.preg_quote((string) $this->business->id, '#').'/(?:hero|gallery|menus)/[A-Za-z0-9._-]+$#',
-            $path,
-        ) === 1;
-    }
-
-    private function persistSectionOrder(): void
-    {
-        $customPage = is_array($this->business->custom_page) ? $this->business->custom_page : [];
-        $customPage['sections'] = $this->page['sections'];
-        $this->business->update(['custom_page' => $customPage]);
-        $this->dispatch('custom-page-sections-updated', slug: $this->business->custom_slug);
-    }
 }; ?>
 
-<div x-data x-on:toastr="window.toastr.show($event.detail.message)" class="min-h-screen bg-slate-100">
+<div
+    x-data="{ previewOpen: false, previewMode: 'desktop', previewVersion: 0 }"
+    x-on:toastr="window.toastr.show($event.detail.message)"
+    x-on:custom-page-draft-saved="previewVersion++"
+    x-on:custom-page-sections-updated="previewVersion++"
+    class="min-h-screen bg-slate-100"
+>
     <livewire:navigation />
     <main class="mx-auto w-full max-w-6xl px-4 py-10 sm:px-6">
         <div class="mb-6 flex flex-col gap-4 sm:flex-row sm:items-center sm:justify-between">
             <div>
                 <p class="text-xs font-bold uppercase tracking-widest text-amber-700">Pro page builder</p>
                 <h1 class="mt-2 font-serif text-3xl font-bold text-slate-900">Build {{ $business->name }}'s page</h1>
-                <p class="mt-1 text-sm text-slate-500">Changes publish to your custom link immediately.</p>
+                <p class="mt-1 text-sm text-slate-500">Save a draft to preview it. Changes go live only when published.</p>
             </div>
             @if ($business->custom_slug)
                 <a href="{{ route('business.link', $business->custom_slug) }}" target="_blank" rel="noopener noreferrer" class="inline-flex items-center gap-2 rounded-xl border border-slate-300 bg-white px-4 py-2.5 text-sm font-bold text-slate-700">
@@ -305,6 +307,17 @@ class extends Component
         @if (! $business->custom_slug)
             <div class="mb-6 rounded-xl border border-amber-300 bg-amber-50 p-4 text-sm text-amber-900">
                 Set a custom link while editing your business before sharing this page.
+            </div>
+        @endif
+
+        @if ($errors->any())
+            <div role="alert" class="mb-6 rounded-xl border border-red-300 bg-red-50 p-4 text-sm text-red-800">
+                <p class="font-bold">Please fix the following before saving:</p>
+                <ul class="mt-2 list-inside list-disc">
+                    @foreach ($errors->all() as $error)
+                        <li>{{ $error }}</li>
+                    @endforeach
+                </ul>
             </div>
         @endif
 
@@ -339,7 +352,7 @@ class extends Component
                             <input type="file" wire:model="heroImage" accept="image/jpeg,image/png,image/webp" class="mt-1 w-full rounded-xl border border-slate-200 p-2 text-sm">
                         </label>
                         @if ($page['hero_image'])
-                            <img src="{{ asset('storage/'.$page['hero_image']) }}" alt="" class="h-40 w-full rounded-xl object-cover">
+                            <img src="{{ app(CustomPageAssets::class)->url($business, $page['hero_image']) }}" alt="" class="h-40 w-full rounded-xl object-cover">
                         @endif
                     </div>
                 </section>
@@ -418,7 +431,7 @@ class extends Component
                             <div class="flex items-center gap-3 rounded-xl border border-slate-200 p-3" wire:key="page-menu-{{ $index }}">
                                 <i class="fa-{{ strtolower(pathinfo($menu['path'], PATHINFO_EXTENSION)) === 'pdf' ? 'regular' : 'solid' }} fa-file{{ strtolower(pathinfo($menu['path'], PATHINFO_EXTENSION)) === 'pdf' ? '-pdf text-red-600' : '-image text-amber-600' }}"></i>
                                 <span class="min-w-0 flex-1 truncate text-sm font-semibold text-slate-700">{{ $menu['name'] }}</span>
-                                <a href="{{ asset('storage/'.$menu['path']) }}" target="_blank" rel="noopener noreferrer" class="text-xs font-bold text-amber-700">View</a>
+                                <a href="{{ app(CustomPageAssets::class)->url($business, $menu['path']) }}" target="_blank" rel="noopener noreferrer" class="text-xs font-bold text-amber-700">View</a>
                                 <button type="button" wire:click="removeMenu({{ $index }})" class="text-red-600" aria-label="Remove {{ $menu['name'] }}">
                                     <i class="fa-solid fa-trash"></i>
                                 </button>
@@ -448,7 +461,7 @@ class extends Component
                     <div class="mt-4 grid grid-cols-2 gap-3 sm:grid-cols-4">
                         @foreach ($page['gallery'] as $index => $image)
                             <div class="relative aspect-square overflow-hidden rounded-xl" wire:key="page-gallery-{{ $index }}">
-                                <img src="{{ asset('storage/'.$image) }}" alt="Gallery image {{ $index + 1 }}" class="h-full w-full object-cover">
+                                <img src="{{ app(CustomPageAssets::class)->url($business, $image) }}" alt="Gallery image {{ $index + 1 }}" class="h-full w-full object-cover">
                                 <button type="button" wire:click="removeGalleryImage({{ $index }})" class="absolute right-2 top-2 flex h-7 w-7 items-center justify-center rounded-full bg-white text-red-600 shadow" aria-label="Remove image">
                                     <i class="fa-solid fa-xmark"></i>
                                 </button>
@@ -523,6 +536,11 @@ class extends Component
                     </div>
                 </section>
 
+                <button type="button" wire:click="saveDraft" wire:loading.attr="disabled" class="w-full rounded-xl border border-amber-600 px-5 py-3 font-bold text-amber-700 hover:bg-amber-50">
+                    <span wire:loading.remove wire:target="saveDraft">Save draft</span>
+                    <span wire:loading wire:target="saveDraft">Saving...</span>
+                </button>
+                <button type="button" wire:loading.attr="disabled" @click="previewOpen = true; $refs.previewDialog.showModal()" class="w-full rounded-xl border border-slate-300 px-5 py-3 font-bold text-slate-700 hover:bg-slate-50">Preview saved draft</button>
                 <button type="submit" wire:loading.attr="disabled" class="w-full rounded-xl bg-amber-600 px-5 py-3 font-bold text-white shadow-lg shadow-amber-900/20 transition hover:bg-amber-500">
                     <span wire:loading.remove wire:target="save">Publish changes</span>
                     <span wire:loading wire:target="save">Publishing...</span>
@@ -530,4 +548,25 @@ class extends Component
             </aside>
         </form>
     </main>
+    <dialog x-ref="previewDialog" @close="previewOpen = false" class="m-auto w-[95vw] max-w-7xl rounded-2xl bg-slate-100 p-4 shadow-xl backdrop:bg-slate-950/70" aria-label="Custom page draft preview">
+        <div class="mb-3 flex flex-wrap items-center justify-between gap-3">
+            <div>
+                <h2 class="font-bold text-slate-900">Saved draft preview</h2>
+                <p class="text-xs text-slate-600">Save your draft to include the latest edits.</p>
+            </div>
+            <div class="flex items-center gap-2">
+                <button type="button" @click="previewMode = 'desktop'" :aria-pressed="previewMode === 'desktop'" :class="previewMode === 'desktop' ? 'bg-slate-800 text-white' : 'bg-white text-slate-700'" class="rounded-lg border border-slate-300 px-3 py-2 text-sm">Desktop</button>
+                <button type="button" @click="previewMode = 'mobile'" :aria-pressed="previewMode === 'mobile'" :class="previewMode === 'mobile' ? 'bg-slate-800 text-white' : 'bg-white text-slate-700'" class="rounded-lg border border-slate-300 px-3 py-2 text-sm">Mobile</button>
+                <button type="button" @click="$refs.previewDialog.close()" class="rounded-lg border border-slate-300 bg-white px-3 py-2 text-sm">Close</button>
+            </div>
+        </div>
+        <template x-if="previewOpen">
+            <iframe
+                title="Custom page draft preview"
+                :src="@js(route('businesses.custom-page.preview', $business)) + '?v=' + previewVersion"
+                :class="previewMode === 'mobile' ? 'max-w-[390px]' : 'max-w-full'"
+                class="mx-auto h-[75vh] w-full rounded-xl border border-slate-300 bg-white"
+            ></iframe>
+        </template>
+    </dialog>
 </div>

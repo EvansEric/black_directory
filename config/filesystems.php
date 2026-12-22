@@ -16,6 +16,7 @@ return [
     'default' => env('FILESYSTEM_DISK', 'local'),
 
     'business_image_disk' => env('BUSINESS_IMAGE_DISK', 'public'),
+    'custom_page_draft_disk' => env('CUSTOM_PAGE_DRAFT_DISK'),
 
     /*
     |--------------------------------------------------------------------------

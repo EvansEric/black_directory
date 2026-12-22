@@ -1,7 +1,11 @@
-@component('layouts.app', ['title' => $page['hero_title'].' | '.$business->name, 'business' => $business])
+@component('layouts.app', ['title' => $page['hero_title'].' | '.$business->name, 'business' => $business, 'isDraftPreview' => $isDraftPreview ?? false])
+    @php($customPageAssets = app(\App\Services\CustomPageAssets::class))
     <main class="min-h-screen" style="background-color: {{ $page['background_color'] }}; color: {{ $page['text_color'] }};" data-custom-business-page data-custom-page-slug="{{ $business->custom_slug }}"
+        @unless ($isDraftPreview ?? false)
         data-business-analytics="{{ route('businesses.engagement', $business) }}"
-        data-business-website="{{ $business->website }}">
+        data-business-website="{{ $business->website }}"
+        @endunless
+    >
         @foreach ($page['sections'] as $section)
             @continue(! ($page['enabled'][$section] ?? true))
 
@@ -10,7 +14,7 @@
                     <section class="relative isolate flex min-h-[70vh] items-center overflow-hidden px-5 py-20 text-center text-white">
                         <div class="absolute inset-0 -z-20 bg-slate-950"></div>
                         @if ($page['hero_image'])
-                            <img src="{{ asset('storage/'.$page['hero_image']) }}" alt="" class="absolute inset-0 -z-10 h-full w-full object-cover opacity-45">
+                            <img src="{{ $customPageAssets->url($business, $page['hero_image']) }}" alt="" class="absolute inset-0 -z-10 h-full w-full object-cover opacity-45">
                         @elseif ($business->canAccessLogo() && $business->image)
                             <img src="{{ $business->imageUrl() }}" alt="" class="absolute inset-0 -z-10 h-full w-full object-cover opacity-45">
                         @endif
@@ -49,7 +53,7 @@
                     <section
                         class="bg-white px-6 py-20"
                         @if ($page['gallery_lightbox'])
-                            x-data="{ lightboxOpen: false, currentPhoto: 0, activeSlide: 0, photos: @js(array_map(fn ($photo) => asset('storage/'.$photo), $page['gallery'])) }"
+                            x-data="{ lightboxOpen: false, currentPhoto: 0, activeSlide: 0, photos: @js(array_map(fn ($photo) => $customPageAssets->url($business, $photo), $page['gallery'])) }"
                             @keydown.escape.window="lightboxOpen = false"
                             @keydown.left.window="if (lightboxOpen) currentPhoto = (currentPhoto - 1 + photos.length) % photos.length"
                             @keydown.right.window="if (lightboxOpen) currentPhoto = (currentPhoto + 1) % photos.length"
@@ -71,7 +75,7 @@
                                                 aria-label="Open {{ $business->name }} gallery photo {{ $index + 1 }}"
                                                 data-custom-gallery-trigger
                                             >
-                                                <img src="{{ asset('storage/'.$photo) }}" alt="{{ $business->name }} gallery photo {{ $index + 1 }}" class="h-full w-full object-contain" loading="lazy">
+                                                <img src="{{ $customPageAssets->url($business, $photo) }}" alt="{{ $business->name }} gallery photo {{ $index + 1 }}" class="h-full w-full object-contain" loading="lazy">
                                             </button>
                                         @endforeach
                                         <button type="button" @click="activeSlide = (activeSlide - 1 + photos.length) % photos.length" class="absolute left-3 top-1/2 flex h-10 w-10 -translate-y-1/2 items-center justify-center rounded-full bg-slate-950/70 text-white shadow transition hover:bg-slate-950" aria-label="Previous gallery photo">
@@ -86,7 +90,7 @@
                             @else
                                 <div class="mx-auto mt-10 grid max-w-5xl gap-4 sm:grid-cols-2 lg:grid-cols-3">
                                     @foreach ($page['gallery'] as $index => $photo)
-                                        <img src="{{ asset('storage/'.$photo) }}" alt="{{ $business->name }} gallery photo {{ $index + 1 }}" class="aspect-[4/3] h-full max-h-64 w-full rounded-xl object-cover shadow-sm" loading="lazy">
+                                        <img src="{{ $customPageAssets->url($business, $photo) }}" alt="{{ $business->name }} gallery photo {{ $index + 1 }}" class="aspect-[4/3] h-full max-h-64 w-full rounded-xl object-cover shadow-sm" loading="lazy">
                                     @endforeach
                                 </div>
                             @endif
@@ -176,12 +180,12 @@
                                             <i class="fa-regular fa-file-pdf text-6xl text-red-600"></i>
                                         </div>
                                     @else
-                                        <a href="{{ asset('storage/'.$menu['path']) }}" target="_blank" rel="noopener noreferrer">
-                                            <img src="{{ asset('storage/'.$menu['path']) }}" alt="{{ $business->name }} menu {{ $index + 1 }}" class="h-full max-h-[36rem] w-full object-contain" loading="lazy">
+                                        <a href="{{ $customPageAssets->url($business, $menu['path']) }}" target="_blank" rel="noopener noreferrer">
+                                            <img src="{{ $customPageAssets->url($business, $menu['path']) }}" alt="{{ $business->name }} menu {{ $index + 1 }}" class="h-full max-h-[36rem] w-full object-contain" loading="lazy">
                                         </a>
                                     @endif
                                     <h3 class="px-5 py-4 text-center text-base font-bold text-slate-900">{{ $menu['name'] }}</h3>
-                                    <a href="{{ asset('storage/'.$menu['path']) }}" target="_blank" rel="noopener noreferrer" class="block border-t border-slate-100 px-5 py-4 text-center text-sm font-bold" style="color: {{ $page['primary_color'] }}">
+                                    <a href="{{ $customPageAssets->url($business, $menu['path']) }}" target="_blank" rel="noopener noreferrer" class="block border-t border-slate-100 px-5 py-4 text-center text-sm font-bold" style="color: {{ $page['primary_color'] }}">
                                         View {{ $menuExtension === 'pdf' ? 'PDF' : 'menu' }}
                                         <i class="fa-solid fa-arrow-up-right-from-square ml-1"></i>
                                     </a>

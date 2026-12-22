@@ -6,6 +6,8 @@ use App\Models\Business;
 
 class CustomPageContent
 {
+    public const SECTIONS = ['hero', 'about', 'gallery', 'videos', 'menus', 'contact', 'hours', 'social', 'reviews', 'html'];
+
     /** @return array<string, mixed> */
     public function defaults(Business $business): array
     {
@@ -31,9 +33,7 @@ class CustomPageContent
                 'Sunday' => '',
             ],
             'custom_html' => '',
-            'sections' => [
-                'hero', 'about', 'gallery', 'videos', 'menus', 'contact', 'hours', 'social', 'reviews', 'html',
-            ],
+            'sections' => self::SECTIONS,
             'enabled' => [
                 'hero' => true,
                 'about' => true,
@@ -52,8 +52,20 @@ class CustomPageContent
     /** @return array<string, mixed> */
     public function forBusiness(Business $business): array
     {
+        return $this->resolve($business, $business->custom_page);
+    }
+
+    /** @return array<string, mixed> */
+    public function forDraft(Business $business): array
+    {
+        return $this->resolve($business, $business->custom_page_draft ?? $business->custom_page);
+    }
+
+    /** @return array<string, mixed> */
+    private function resolve(Business $business, mixed $saved): array
+    {
         $defaults = $this->defaults($business);
-        $saved = is_array($business->custom_page) ? $business->custom_page : [];
+        $saved = is_array($saved) ? $saved : [];
         $content = array_replace_recursive($defaults, $saved);
 
         foreach (['gallery', 'menus', 'sections'] as $key) {
@@ -62,7 +74,7 @@ class CustomPageContent
             }
         }
 
-        $allowedSections = ['hero', 'about', 'gallery', 'videos', 'menus', 'contact', 'hours', 'social', 'reviews', 'html'];
+        $allowedSections = self::SECTIONS;
         $savedSections = array_values(array_unique(array_intersect(
             $content['sections'] ?? [],
             $allowedSections

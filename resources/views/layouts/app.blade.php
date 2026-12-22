@@ -2,6 +2,7 @@
 <html lang="en" class="h-full bg-slate-50">
 
 <head>
+    @unless ($isDraftPreview ?? false)
     <script async src="https://www.googletagmanager.com/gtm.js?id=GTM-NGTSDXPP"></script>
     <script>
         window.dataLayer = window.dataLayer || [];
@@ -11,6 +12,7 @@
         }
         gtag('js', new Date());
     </script>
+    @endunless
     <meta charset="UTF-8">
     <meta name="viewport" content="width=device-width, initial-scale=1.0">
     <meta name="csrf-token" content="{{ csrf_token() }}">
@@ -22,7 +24,9 @@
     <meta name="theme-color" content="#0f172a">
     <meta name="format-detection" content="telephone=no">
 
-    <x-recaptcha-script />
+    @unless ($isDraftPreview ?? false)
+        <x-recaptcha-script />
+    @endunless
     @vite(['resources/css/app.css', 'resources/js/app.js'])
     @livewireStyles
 </head>

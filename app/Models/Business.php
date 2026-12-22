@@ -2,6 +2,7 @@
 
 namespace App\Models;
 
+use App\Services\CustomPageAssets;
 use App\Services\SubscriptionGating;
 use Illuminate\Database\Eloquent\Builder;
 use Illuminate\Database\Eloquent\Factories\Factory;
@@ -43,6 +44,7 @@ class Business extends Model
         'tiktok_url',
         'custom_slug',
         'custom_page',
+        'custom_page_draft',
         'image',
         'food_photos',
         'youtube_videos',
@@ -131,9 +133,11 @@ class Business extends Model
         });
 
         static::deleting(function (self $business): void {
+            $assets = app(CustomPageAssets::class);
             $customPage = is_array($business->custom_page) ? $business->custom_page : [];
             $paths = [
                 ...(is_array($business->food_photos) ? $business->food_photos : []),
+                ...$assets->paths($business->custom_page_draft),
                 $customPage['hero_image'] ?? null,
                 ...(is_array($customPage['gallery'] ?? null) ? $customPage['gallery'] : []),
             ];
@@ -148,10 +152,12 @@ class Business extends Model
 
             $paths = array_values(array_filter(
                 $paths,
-                fn (mixed $path): bool => is_string($path) && filled($path) && ! str_starts_with($path, 'http'),
+                fn (mixed $path): bool => is_string($path) && filled($path) && ! str_starts_with($path, 'http') && ! $assets->isDraftPath($business, $path),
             ));
 
             Storage::disk('public')->delete($paths);
+            $assets->deletePublishedPaths($business, $paths);
+            $assets->deleteDraftPaths($business, $assets->paths($business->custom_page_draft));
 
             $business->deleteImageIfUnused($business->image);
         });
@@ -160,6 +166,7 @@ class Business extends Model
     protected $casts = [
         'tags' => 'array',
         'custom_page' => 'array',
+        'custom_page_draft' => 'array',
         'food_photos' => 'array',
         'youtube_videos' => 'array',
         'featured' => 'boolean',
@@ -202,6 +209,13 @@ class Business extends Model
             ->implode(', ');
 
         return $address !== '' ? $address : null;
+    }
+
+    public function canEditCustomPage(?User $user): bool
+    {
+        return $user !== null
+            && ($this->user_id === $user->id || $user->is_admin || $user->is_super_admin)
+            && $this->canAccessCustomPage();
     }
 
     /** @return HasMany<ReviewVerification, $this> */

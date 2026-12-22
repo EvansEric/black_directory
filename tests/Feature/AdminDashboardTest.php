@@ -21,6 +21,53 @@ it('denies access to guests', function () {
     $this->get(route('admin.dashboard'))->assertForbidden();
 });
 
+it('shows listing funnel counts and current-state shares', function () {
+    $admin = User::factory()->create(['is_admin' => true]);
+    $owner = User::factory()->create();
+
+    foreach ([[false, false], [false, false], [true, false], [true, false], [true, true], [true, true], [true, true]] as $index => [$claimed, $verified]) {
+        Business::create([
+            'user_id' => $owner->id,
+            'name' => "Listing {$index}",
+            'category' => 'Retail & Fashion',
+            'location' => 'Atlanta, GA',
+            'description' => 'A business listing.',
+            'is_claimed' => $claimed,
+            'is_verified' => $verified,
+        ]);
+    }
+
+    $this->actingAs($admin)->get(route('admin.dashboard'))
+        ->assertOk()
+        ->assertSeeHtml('data-listing-funnel="unclaimed">2</dd>')
+        ->assertSeeHtml('data-listing-funnel="claimed">5</dd>')
+        ->assertSeeHtml('data-listing-funnel="pending">2</dd>')
+        ->assertSeeHtml('data-listing-funnel="verified">3</dd>')
+        ->assertSeeHtml('data-listing-funnel="claimed-share">71.4%</span>')
+        ->assertSeeHtml('data-listing-funnel="verified-share">60.0%</span>');
+});
+
+it('shows unavailable shares when listing funnel denominators are zero', function () {
+    $admin = User::factory()->create(['is_admin' => true]);
+    $this->actingAs($admin)->get(route('admin.dashboard'))
+        ->assertOk()
+        ->assertSeeHtml('data-listing-funnel="claimed-share">N/A</span>')
+        ->assertSeeHtml('data-listing-funnel="verified-share">N/A</span>');
+
+    Business::create([
+        'user_id' => $admin->id,
+        'name' => 'Unclaimed Listing',
+        'category' => 'Retail & Fashion',
+        'location' => 'Atlanta, GA',
+        'description' => 'A business listing.',
+        'is_claimed' => false,
+    ]);
+
+    $this->get(route('admin.dashboard'))
+        ->assertSeeHtml('data-listing-funnel="claimed-share">0.0%</span>')
+        ->assertSeeHtml('data-listing-funnel="verified-share">N/A</span>');
+});
+
 it('rechecks administrator access on subsequent Livewire requests', function () {
     $admin = User::factory()->create(['is_admin' => true]);
     $dashboard = Livewire::actingAs($admin)->test('pages::admin-dashboard');

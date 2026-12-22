@@ -75,6 +75,27 @@ class extends Component
         return User::where('is_admin', false)->count();
     }
 
+    /** @return array{total: int, unclaimed: int, claimed: int, pending: int, verified: int} */
+    public function getListingFunnel(): array
+    {
+        $counts = Business::query()->selectRaw(
+            'COUNT(*) as total,
+            COUNT(CASE WHEN is_claimed = ? THEN 1 END) as unclaimed,
+            COUNT(CASE WHEN is_claimed = ? THEN 1 END) as claimed,
+            COUNT(CASE WHEN is_claimed = ? AND is_verified = ? THEN 1 END) as pending,
+            COUNT(CASE WHEN is_claimed = ? AND is_verified = ? THEN 1 END) as verified',
+            [false, true, true, false, true, true],
+        )->firstOrFail();
+
+        return [
+            'total' => (int) $counts->total,
+            'unclaimed' => (int) $counts->unclaimed,
+            'claimed' => (int) $counts->claimed,
+            'pending' => (int) $counts->pending,
+            'verified' => (int) $counts->verified,
+        ];
+    }
+
     public function getUsersByPlan(): array
     {
         return User::query()
@@ -460,7 +481,10 @@ class extends Component
 
                 {{-- Analytics Section --}}
                 @if ($section === 'analytics')
-                    @php $totalUsers = $this->getTotalUsers(); @endphp
+                    @php
+                        $totalUsers = $this->getTotalUsers();
+                        $listingFunnel = $this->getListingFunnel();
+                    @endphp
                     {{-- Key Metrics --}}
                     <div class="mb-8 grid gap-6 sm:grid-cols-2 lg:grid-cols-4">
                         <div class="rounded-2xl border border-slate-200 bg-white p-6 shadow-sm">
@@ -505,7 +529,7 @@ class extends Component
                             <div class="flex items-start justify-between">
                                 <div>
                                     <p class="text-xs font-semibold text-slate-500 uppercase tracking-wide">Total Businesses</p>
-                                    <p class="mt-2 text-3xl font-bold text-slate-900">{{ \App\Models\Business::count() }}</p>
+                                    <p class="mt-2 text-3xl font-bold text-slate-900">{{ $listingFunnel['total'] }}</p>
                                 </div>
                                 <div class="rounded-xl bg-amber-100 p-3 text-amber-600">
                                     <i class="fa-solid fa-store text-xl"></i>
@@ -513,6 +537,32 @@ class extends Component
                             </div>
                         </div>
                     </div>
+
+                    <section class="mb-8 rounded-2xl border border-slate-200 bg-white p-6 shadow-sm" aria-labelledby="listing-funnel-heading">
+                        <h2 id="listing-funnel-heading" class="text-lg font-bold text-slate-900">Business Listing Funnel</h2>
+                        <p class="mt-1 text-sm text-slate-600">Current listing status across the directory.</p>
+                        <dl class="mt-5 grid gap-4 sm:grid-cols-2 lg:grid-cols-4">
+                            @foreach (['unclaimed' => 'Unclaimed', 'claimed' => 'Claimed', 'pending' => 'Awaiting verification', 'verified' => 'Verified'] as $status => $label)
+                                <div class="rounded-xl bg-slate-50 p-4">
+                                    <dt class="text-sm font-semibold text-slate-600">{{ $label }}</dt>
+                                    <dd class="mt-2 text-2xl font-bold text-slate-900" data-listing-funnel="{{ $status }}">{{ number_format($listingFunnel[$status]) }}</dd>
+                                </div>
+                            @endforeach
+                        </dl>
+                        <div class="mt-5 grid gap-4 border-t border-slate-100 pt-4 sm:grid-cols-2">
+                            <p class="text-sm text-slate-600">
+                                <strong class="text-slate-900">Claimed share:</strong>
+                                <span data-listing-funnel="claimed-share">{{ $listingFunnel['total'] > 0 ? number_format($listingFunnel['claimed'] / $listingFunnel['total'] * 100, 1).'%' : 'N/A' }}</span>
+                                of all listings
+                            </p>
+                            <p class="text-sm text-slate-600">
+                                <strong class="text-slate-900">Verified share:</strong>
+                                <span data-listing-funnel="verified-share">{{ $listingFunnel['claimed'] > 0 ? number_format($listingFunnel['verified'] / $listingFunnel['claimed'] * 100, 1).'%' : 'N/A' }}</span>
+                                of claimed listings
+                            </p>
+                        </div>
+                        <p class="mt-4 text-xs leading-relaxed text-slate-500">Claimed includes both listings awaiting verification and verified listings. These are current-state shares, not historical claim or approval conversion rates.</p>
+                    </section>
 
                     {{-- Plan Breakdown --}}
                     <div class="mb-8 grid gap-6 lg:grid-cols-2">

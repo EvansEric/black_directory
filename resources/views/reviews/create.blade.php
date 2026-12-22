@@ -1,7 +1,7 @@
 @component('layouts.app', ['title' => 'Review '.$business->name.' | Noir Directory'])
     <livewire:navigation />
     <main class="mx-auto w-full max-w-3xl grow px-4 py-10 sm:px-6">
-        <a href="{{ route('businesses.show', $business) }}" class="text-sm font-semibold text-amber-700 hover:underline">&larr; {{ $business->name }}</a>
+        <a wire:navigate href="{{ route('businesses.show', $business) }}" class="text-sm font-semibold text-amber-700 hover:underline">&larr; {{ $business->name }}</a>
         <h1 class="mt-4 font-serif text-3xl font-bold text-slate-900">Review {{ $business->name }}</h1>
         <p class="mt-2 text-sm text-slate-600">An admin must verify your purchase or booking before you can publish a review. Each verified transaction permits one review.</p>
 

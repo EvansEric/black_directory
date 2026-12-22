@@ -2,7 +2,7 @@
     <livewire:navigation />
     <main class="mx-auto w-full max-w-3xl grow px-4 py-10 sm:px-6">
         <nav aria-label="Breadcrumb" class="mb-6 text-sm text-amber-700">
-            <a href="{{ route('home') }}" class="hover:underline">Business directory</a>
+            <a wire:navigate href="{{ route('home') }}" class="hover:underline">Business directory</a>
             <span aria-hidden="true"> / </span>
             <span class="text-slate-600">{{ $business->name }}</span>
         </nav>
@@ -12,7 +12,7 @@
             @if (! $business->is_claimed)
                 <div class="mb-6 rounded-xl border border-amber-200 bg-amber-50 p-4 text-sm text-slate-700">
                     Own this business? Claim this free profile to update your hours, photos, and videos.
-                    <a href="{{ route('businesses.claim.create', $business) }}" class="font-bold text-amber-700 hover:underline">Claim this profile</a>
+                    <a wire:navigate href="{{ route('businesses.claim.create', $business) }}" class="font-bold text-amber-700 hover:underline">Claim this profile</a>
                 </div>
             @endif
             <p class="text-sm font-semibold text-amber-700">{{ $business->category }}</p>
@@ -60,7 +60,7 @@
             @endif
 
             @if ($business->canAccessVCard())
-                <a href="{{ route('businesses.card', $business) }}" class="mt-8 flex items-center justify-center gap-2 rounded-xl bg-amber-600 px-4 py-3 font-bold text-white hover:bg-amber-500">
+                <a wire:navigate href="{{ route('businesses.card', $business) }}" class="mt-8 flex items-center justify-center gap-2 rounded-xl bg-amber-600 px-4 py-3 font-bold text-white hover:bg-amber-500">
                     <i class="fa-solid fa-address-card" aria-hidden="true"></i>
                     View virtual business card
                 </a>
@@ -71,7 +71,7 @@
                 <p class="mt-3 text-slate-600">{{ number_format($business->reviews_avg_rating, 1) }} out of 5 ({{ $business->reviews_count }} verified reviews)</p>
             @endif
             @if ($business->is_verified)
-                <a href="{{ route('reviews.index', $business) }}" class="mt-3 inline-block font-semibold text-amber-700 hover:underline">Read reviews for {{ $business->name }}</a>
+                <a wire:navigate href="{{ route('reviews.index', $business) }}" class="mt-3 inline-block font-semibold text-amber-700 hover:underline">Read reviews for {{ $business->name }}</a>
             @endif
             <x-review-action :business="$business" />
         </article>

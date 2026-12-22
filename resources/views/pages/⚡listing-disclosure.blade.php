@@ -41,7 +41,7 @@ class extends Component {};
 
                 <section>
                     <h2 class="mb-2 text-lg font-bold text-slate-900">Paid plans and renewal</h2>
-                    <p>Paid subscriptions renew on the selected monthly or annual billing cycle until canceled. Plan prices and features are shown on the <a href="{{ route('pricing') }}" class="font-semibold text-amber-700 underline hover:text-amber-600">pricing page</a> and at checkout.</p>
+                    <p>Paid subscriptions renew on the selected monthly or annual billing cycle until canceled. Plan prices and features are shown on the <a wire:navigate href="{{ route('pricing') }}" class="font-semibold text-amber-700 underline hover:text-amber-600">pricing page</a> and at checkout.</p>
                 </section>
 
                 <section>

@@ -29,7 +29,7 @@
                 </button>
             </form>
 
-            <a href="{{ route('home') }}" class="mt-5 inline-block text-sm font-semibold text-slate-500 hover:text-slate-700">
+            <a wire:navigate href="{{ route('home') }}" class="mt-5 inline-block text-sm font-semibold text-slate-500 hover:text-slate-700">
                 Return to the directory
             </a>
         </section>

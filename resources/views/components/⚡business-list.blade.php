@@ -689,7 +689,7 @@ new class extends Component
                             <div class="flex justify-between items-start mb-2">
                                 <h3 class="font-bold text-slate-900 text-base group-hover:text-amber-600 transition-colors line-clamp-1">
                                     @if ($business->is_verified || ! $business->is_claimed)
-                                        <a href="{{ route('businesses.show', $business) }}" @click.stop>{{ $business->name }}</a>
+                                        <a wire:navigate href="{{ route('businesses.show', $business) }}" @click.stop>{{ $business->name }}</a>
                                     @else
                                         {{ $business->name }}
                                     @endif

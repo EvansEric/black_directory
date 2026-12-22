@@ -17,8 +17,8 @@ it('explains listing verification, renewal, cancellation, and verification remov
 it('links to the disclosure from the footer, pricing page, and plan dialog', function () {
     $url = route('listing-disclosure');
 
-    $this->get(route('home'))->assertSee('href="'.$url.'"', false);
-    $this->get(route('pricing'))->assertSee('href="'.$url.'"', false);
+    $this->get(route('home'))->assertSee('wire:navigate href="'.$url.'"', false);
+    $this->get(route('pricing'))->assertSee('wire:navigate href="'.$url.'"', false);
     $owner = User::factory()->create();
     Business::create([
         'user_id' => $owner->id,
@@ -30,7 +30,7 @@ it('links to the disclosure from the footer, pricing page, and plan dialog', fun
     ]);
 
     Livewire::actingAs($owner)->test('subscription-modal')
-        ->assertSee('href="'.$url.'"', false)
+        ->assertSee('<a href="'.$url.'" target="_blank"', false)
         ->call('selectTier', 'standard')
         ->assertSee('renew on the selected billing cycle until canceled');
 });

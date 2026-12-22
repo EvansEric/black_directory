@@ -27,7 +27,7 @@ class extends Component {};
                     <p class="mt-6 max-w-2xl text-base leading-relaxed text-slate-600 sm:text-lg">
                         Noir Directory makes it easier to find, choose, and champion Black-owned businesses close to home. Every discovery can keep opportunity moving through the neighborhoods we share.
                     </p>
-                    <a href="{{ route('home') }}" class="mt-8 inline-flex items-center gap-2 rounded-lg bg-slate-900 px-5 py-3 text-sm font-bold text-white transition hover:bg-slate-800">
+                    <a wire:navigate href="{{ route('home') }}" class="mt-8 inline-flex items-center gap-2 rounded-lg bg-slate-900 px-5 py-3 text-sm font-bold text-white transition hover:bg-slate-800">
                         Explore the directory <i class="fa-solid fa-arrow-right text-xs"></i>
                     </a>
                 </div>

@@ -74,7 +74,7 @@
                             </button>
                         </form>
                         @else
-                            <a href="{{ route('admin.business-claims.index') }}" class="mt-5 inline-block text-sm font-semibold text-amber-700 hover:underline">Review claims</a>
+                            <a wire:navigate href="{{ route('admin.business-claims.index') }}" class="mt-5 inline-block text-sm font-semibold text-amber-700 hover:underline">Review claims</a>
                         @endif
                     </article>
                 @empty

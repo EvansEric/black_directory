@@ -1,7 +1,7 @@
 @component('layouts.app', ['title' => 'Pro Analytics | '.$business->name])
     <livewire:navigation />
     <main class="mx-auto w-full max-w-5xl grow px-4 py-10 sm:px-6 lg:px-8" data-business-analytics-dashboard>
-        <a href="{{ route('profile') }}" class="text-sm font-semibold text-amber-700 hover:underline">
+        <a wire:navigate href="{{ route('profile') }}" class="text-sm font-semibold text-amber-700 hover:underline">
             <i class="fa-solid fa-arrow-left mr-1" aria-hidden="true"></i> Your business listings
         </a>
         <div class="mt-6 flex flex-col gap-3 sm:flex-row sm:items-end sm:justify-between">
@@ -29,7 +29,7 @@
             <section class="mt-6 rounded-2xl border border-dashed border-slate-300 bg-white p-6">
                 <h2 class="font-bold text-slate-900">Your analytics start here</h2>
                 <p class="mt-2 text-sm leading-relaxed text-slate-600">No engagement has been recorded in this period yet. Share your profile link to help visitors discover your business. Tracking begins with this feature while your verified listing has Pro access; earlier activity is not backfilled.</p>
-                <a href="{{ route('businesses.show', $business) }}" class="mt-4 inline-block text-sm font-bold text-amber-700 hover:underline">View your public profile</a>
+                <a wire:navigate href="{{ route('businesses.show', $business) }}" class="mt-4 inline-block text-sm font-bold text-amber-700 hover:underline">View your public profile</a>
             </section>
         @endif
 

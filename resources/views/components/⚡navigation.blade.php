@@ -58,7 +58,7 @@ new class extends Component
     <div class="max-w-7xl mx-auto px-3 sm:px-6 lg:px-8">
         <div class="flex items-center justify-between gap-2 h-16 sm:h-20">
             {{-- Logo --}}
-            <a href="/" class="flex min-w-0 items-center gap-2 sm:gap-3">
+            <a wire:navigate href="/" class="flex min-w-0 items-center gap-2 sm:gap-3">
                 <div class="noir-logo-mark flex h-9 w-9 items-center justify-center rounded-xl bg-amber-500 font-serif text-lg font-black text-slate-950 shadow-lg shadow-amber-500/20 sm:h-11 sm:w-11 sm:text-2xl">
                     N
                 </div>
@@ -76,9 +76,9 @@ new class extends Component
             <div class="flex items-center gap-2 sm:gap-3" x-data="{ userMenuOpen: false }">
                 <nav class="hidden md:flex items-center gap-6 text-sm font-medium" x-data>
                     @if (! auth()->check() || (! auth()->user()->is_admin && \App\Services\SubscriptionGating::ownerHasVerifiedBusiness(auth()->user())))
-                        <a href="{{ route('pricing') }}" class="text-slate-600 hover:text-slate-900 transition-colors">Pricing</a>
+                        <a wire:navigate href="{{ route('pricing') }}" class="text-slate-600 hover:text-slate-900 transition-colors">Pricing</a>
                     @endif
-                    <a href="{{ route('mission') }}" class="text-slate-600 hover:text-slate-900 transition-colors">Mission</a>
+                    <a wire:navigate href="{{ route('mission') }}" class="text-slate-600 hover:text-slate-900 transition-colors">Mission</a>
                     @if (config('app.verifier_modal_enabled'))
                         <button type="button" @click="$refs.verifierDialog.showModal()" class="text-slate-600 hover:text-slate-900 transition-colors">Become a Verifier</button>
                     @endif
@@ -140,10 +140,10 @@ new class extends Component
                                 $planEnding = $planBusiness ? \App\Services\SubscriptionGating::isEnding($planBusiness) : $planEnds !== null;
                             @endphp
                             @if (! auth()->user()->is_admin)
-                                <a href="{{ route('profile') }}" class="block border-b border-slate-100 px-4 py-2 text-xs font-medium text-slate-700 transition hover:bg-slate-50">
+                                <a wire:navigate href="{{ route('profile') }}" class="block border-b border-slate-100 px-4 py-2 text-xs font-medium text-slate-700 transition hover:bg-slate-50">
                                     <i class="fa-solid fa-store mr-2"></i> Business Profile
                                 </a>
-                                <a href="{{ route('settings') }}" class="block border-b border-slate-100 px-4 py-2 text-xs font-medium text-slate-700 transition hover:bg-slate-50">
+                                <a wire:navigate href="{{ route('settings') }}" class="block border-b border-slate-100 px-4 py-2 text-xs font-medium text-slate-700 transition hover:bg-slate-50">
                                     <i class="fa-solid fa-gear mr-2"></i> Settings
                                 </a>
                                 <div class="flex items-center justify-between px-4 py-2 border-b border-slate-100" data-current-plan>
@@ -168,7 +168,7 @@ new class extends Component
                                         @endif
                                     </span>
                                     @if (\App\Services\SubscriptionGating::ownerHasVerifiedBusiness(auth()->user()))
-                                        <a href="{{ route('pricing') }}" class="text-[11px] font-semibold text-slate-500 transition hover:text-slate-800">
+                                        <a wire:navigate href="{{ route('pricing') }}" class="text-[11px] font-semibold text-slate-500 transition hover:text-slate-800">
                                             {{ $currentPlan['key'] === 'free' ? 'Upgrade' : 'Manage' }} <i class="fa-solid fa-arrow-right text-[9px]"></i>
                                         </a>
                                     @else
@@ -177,10 +177,10 @@ new class extends Component
                                 </div>
                             @endif
                             @if (auth()->user()->is_admin)
-                                <a href="{{ route('admin.dashboard') }}" class="block px-4 py-2 text-xs font-medium text-slate-700 hover:bg-slate-50 transition">
+                                <a wire:navigate href="{{ route('admin.dashboard') }}" class="block px-4 py-2 text-xs font-medium text-slate-700 hover:bg-slate-50 transition">
                                     <i class="fa-solid fa-shield-halved mr-2"></i> Admin Dashboard
                                 </a>
-                                <a href="{{ route('settings') }}" class="block px-4 py-2 text-xs font-medium text-slate-700 hover:bg-slate-50 transition">
+                                <a wire:navigate href="{{ route('settings') }}" class="block px-4 py-2 text-xs font-medium text-slate-700 hover:bg-slate-50 transition">
                                     <i class="fa-solid fa-gear mr-2"></i> Settings
                                 </a>
                             @endif
@@ -215,9 +215,9 @@ new class extends Component
 
         <nav class="flex flex-wrap items-center justify-center gap-3 pb-3 text-xs font-medium md:hidden" x-data>
             @if (! auth()->check() || (! auth()->user()->is_admin && \App\Services\SubscriptionGating::ownerHasVerifiedBusiness(auth()->user())))
-                <a href="{{ route('pricing') }}" class="text-slate-600 hover:text-slate-900 transition-colors">Pricing</a>
+                <a wire:navigate href="{{ route('pricing') }}" class="text-slate-600 hover:text-slate-900 transition-colors">Pricing</a>
             @endif
-            <a href="{{ route('mission') }}" class="text-slate-600 hover:text-slate-900 transition-colors">Mission</a>
+            <a wire:navigate href="{{ route('mission') }}" class="text-slate-600 hover:text-slate-900 transition-colors">Mission</a>
             @if (config('app.verifier_modal_enabled'))
                 <button type="button" @click="$refs.verifierDialog.showModal()" class="text-slate-600 hover:text-slate-900 transition-colors">Become a Verifier</button>
             @endif

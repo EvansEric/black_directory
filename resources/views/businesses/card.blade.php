@@ -77,7 +77,7 @@
                     <i class="fa-solid fa-address-card"></i>
                     Download contact
                 </a>
-                <a href="{{ route('businesses.show', $business) }}" class="mt-5 block text-center text-sm font-bold text-[#17614d]">View full directory profile</a>
+                <a wire:navigate href="{{ route('businesses.show', $business) }}" class="mt-5 block text-center text-sm font-bold text-[#17614d]">View full directory profile</a>
             </section>
         </article>
     </main>

@@ -231,11 +231,11 @@
                         @if ($business->reviews_count > 0)
                             <p class="mt-3 text-2xl font-bold">{{ number_format($business->reviews_avg_rating, 1) }} out of 5</p>
                             <p class="mt-1 opacity-60">{{ $business->reviews_count }} verified reviews</p>
-                            <a href="{{ route('reviews.index', $business) }}" class="mt-5 inline-block font-bold underline" style="color: {{ $page['primary_color'] }}">Read customer reviews</a>
+                            <a wire:navigate href="{{ route('reviews.index', $business) }}" class="mt-5 inline-block font-bold underline" style="color: {{ $page['primary_color'] }}">Read customer reviews</a>
                         @else
                             <p class="mt-3 text-2xl font-bold">Reviews coming soon</p>
                             <p class="mt-1 opacity-60">Be the first to share your experience.</p>
-                            <a href="{{ route('reviews.index', $business) }}" class="mt-5 inline-block font-bold underline" style="color: {{ $page['primary_color'] }}">View reviews</a>
+                            <a wire:navigate href="{{ route('reviews.index', $business) }}" class="mt-5 inline-block font-bold underline" style="color: {{ $page['primary_color'] }}">View reviews</a>
                         @endif
                     </section>
                     @break
@@ -250,7 +250,7 @@
         @endforeach
 
         <footer class="bg-slate-950 px-6 py-6 text-center text-xs text-slate-400">
-            Powered by <a href="{{ route('home') }}" class="font-bold text-white">Noir Directory</a>
+            Powered by <a wire:navigate href="{{ route('home') }}" class="font-bold text-white">Noir Directory</a>
         </footer>
     </main>
 @endcomponent

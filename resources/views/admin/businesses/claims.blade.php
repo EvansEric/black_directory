@@ -4,11 +4,11 @@
         <x-admin-menu section="claims" />
     <main class="mx-auto min-w-0 w-full max-w-5xl grow px-4 py-10 sm:px-6">
         <nav class="mb-5 flex flex-wrap gap-2 lg:hidden" aria-label="Admin menu">
-            <a href="{{ route('admin.dashboard', ['section' => 'analytics']) }}" class="rounded-lg border border-slate-200 bg-white px-3 py-2 text-xs font-semibold text-slate-700">Analytics</a>
-            <a href="{{ route('admin.dashboard', ['section' => 'businesses']) }}" class="rounded-lg border border-slate-200 bg-white px-3 py-2 text-xs font-semibold text-slate-700">Business Verification</a>
-            <a href="{{ route('admin.review-verifications.index') }}" class="rounded-lg border border-slate-200 bg-white px-3 py-2 text-xs font-semibold text-slate-700">Review Verification</a>
+            <a wire:navigate href="{{ route('admin.dashboard', ['section' => 'analytics']) }}" class="rounded-lg border border-slate-200 bg-white px-3 py-2 text-xs font-semibold text-slate-700">Analytics</a>
+            <a wire:navigate href="{{ route('admin.dashboard', ['section' => 'businesses']) }}" class="rounded-lg border border-slate-200 bg-white px-3 py-2 text-xs font-semibold text-slate-700">Business Verification</a>
+            <a wire:navigate href="{{ route('admin.review-verifications.index') }}" class="rounded-lg border border-slate-200 bg-white px-3 py-2 text-xs font-semibold text-slate-700">Review Verification</a>
             <span class="rounded-lg bg-amber-100 px-3 py-2 text-xs font-bold text-amber-900" aria-current="page">Business Claims</span>
-            <a href="{{ route('admin.dashboard', ['section' => 'user-management']) }}" class="rounded-lg border border-slate-200 bg-white px-3 py-2 text-xs font-semibold text-slate-700">User Management</a>
+            <a wire:navigate href="{{ route('admin.dashboard', ['section' => 'user-management']) }}" class="rounded-lg border border-slate-200 bg-white px-3 py-2 text-xs font-semibold text-slate-700">User Management</a>
         </nav>
         <h1 class="font-serif text-3xl font-bold text-slate-900">Business claim requests</h1>
         <p class="mt-2 text-sm text-slate-600">Independently verify ownership before approving a transfer.</p>

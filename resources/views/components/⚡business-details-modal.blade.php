@@ -109,7 +109,7 @@ new class extends Component
                         </div>
                     @endif
                     @if (! $business->is_claimed)
-                        <a href="{{ route('businesses.show', $business) }}" class="text-sm font-semibold text-amber-700 hover:underline">View or claim this profile</a>
+                        <a wire:navigate href="{{ route('businesses.show', $business) }}" class="text-sm font-semibold text-amber-700 hover:underline">View or claim this profile</a>
                     @endif
 
                     <ul class="space-y-2 text-sm text-slate-600">
@@ -174,7 +174,7 @@ new class extends Component
                             <p class="mt-2 text-xs text-slate-500">No verified reviews yet.</p>
                         @endforelse
                         @if ($reviewCount > 5)
-                            <a href="{{ route('reviews.index', $business) }}" class="mt-3 block text-xs font-bold text-amber-700 hover:underline">See all verified reviews</a>
+                            <a wire:navigate href="{{ route('reviews.index', $business) }}" class="mt-3 block text-xs font-bold text-amber-700 hover:underline">See all verified reviews</a>
                         @endif
                     </div>
 

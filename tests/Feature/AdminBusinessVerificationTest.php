@@ -95,7 +95,8 @@ it('paginates review results and escapes submitted content', function () {
     $this->actingAs(User::factory()->create(['is_admin' => true]));
 
     $this->get(route('admin.businesses.index'))
-        ->assertOk()->assertSee('Shop 1')->assertDontSee('Shop 16');
+        ->assertOk()->assertSee('Shop 1')->assertDontSee('Shop 16')
+        ->assertSee('wire:navigate href="'.route('admin.businesses.index', ['page' => 2]).'"', false);
     $this->get(route('admin.businesses.index', ['page' => 2]))
         ->assertOk()->assertSee('Shop 16')->assertSee('&lt;script&gt;', false)
         ->assertDontSee('<script>alert(1)</script>', false);

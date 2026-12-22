@@ -100,14 +100,14 @@ class extends Component
 
                     <div class="flex shrink-0 flex-wrap gap-2">
                         @if (\App\Services\SubscriptionGating::canAccessAnalytics($business))
-                            <a href="{{ route('businesses.analytics', $business) }}"
+                            <a wire:navigate href="{{ route('businesses.analytics', $business) }}"
                                class="inline-flex items-center justify-center gap-2 rounded-xl border border-amber-300 bg-amber-50 px-4 py-2.5 text-sm font-bold text-amber-800 transition hover:bg-amber-100">
                                 <i class="fa-solid fa-chart-line" aria-hidden="true"></i>
                                 View Analytics
                             </a>
                         @endif
                         @if ($business->canAccessCustomPage())
-                            <a href="{{ route('businesses.custom-page.edit', $business) }}"
+                            <a wire:navigate href="{{ route('businesses.custom-page.edit', $business) }}"
                                class="inline-flex items-center justify-center gap-2 rounded-xl bg-amber-600 px-4 py-2.5 text-sm font-bold text-white transition hover:bg-amber-500">
                                 <i class="fa-solid fa-wand-magic-sparkles"></i>
                                 Edit Custom Page

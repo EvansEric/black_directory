@@ -9,7 +9,8 @@ it('loads the admin dashboard for admins', function () {
     $this->actingAs($admin)
         ->get(route('admin.dashboard'))
         ->assertOk()
-        ->assertSee('Admin Dashboard');
+        ->assertSee('Admin Dashboard')
+        ->assertSee('wire:navigate href="'.route('admin.business-claims.index').'"', false);
 });
 
 it('denies access to non-admins', function () {

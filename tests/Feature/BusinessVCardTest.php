@@ -35,7 +35,9 @@ it('shows an embedded vCard QR code on the Pro business card', function () {
         ->assertSeeHtml('data-virtual-business-card')
         ->assertSeeHtml('data-vcard-qr-code')
         ->assertSee('Scan to save contact')
-        ->assertSee(route('businesses.vcard', $business), false);
+        ->assertSee('<a href="'.route('businesses.vcard', $business).'"', false)
+        ->assertSee('<a href="tel:'.$business->phone.'"', false)
+        ->assertSee('<a wire:navigate href="'.route('businesses.show', $business).'"', false);
 });
 
 it('generates a downloadable vCard contact', function () {

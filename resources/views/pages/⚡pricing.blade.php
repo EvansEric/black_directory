@@ -85,7 +85,7 @@ class extends Component
                 </p>
                 <p class="mt-4 text-sm text-slate-600">
                     Paid plans require a verified listing and renew until canceled.
-                    <a href="{{ route('listing-disclosure') }}" class="font-semibold text-amber-700 underline hover:text-amber-600">Read the listing and subscription disclosure</a>.
+                    <a wire:navigate href="{{ route('listing-disclosure') }}" class="font-semibold text-amber-700 underline hover:text-amber-600">Read the listing and subscription disclosure</a>.
                 </p>
                 <p class="mt-2 text-sm text-slate-600">Eligible accounts can try one paid plan free for 30 days, with no card required.</p>
             </div>

@@ -1,7 +1,7 @@
 @component('layouts.app', ['title' => 'Claim '.$business->name.' | Noir Directory'])
     <livewire:navigation />
     <main class="mx-auto w-full max-w-2xl grow px-4 py-10">
-        <a href="{{ route('businesses.show', $business) }}" class="text-sm font-semibold text-amber-700 hover:underline">&larr; Back to profile</a>
+        <a wire:navigate href="{{ route('businesses.show', $business) }}" class="text-sm font-semibold text-amber-700 hover:underline">&larr; Back to profile</a>
         <section class="mt-6 rounded-2xl border border-slate-200 bg-white p-6 sm:p-8">
             <h1 class="font-serif text-3xl font-bold text-slate-900">Claim {{ $business->name }}</h1>
             <p class="mt-3 text-sm text-slate-600">Tell us how you are connected to this business. An administrator will review your request before transferring the listing.</p>
@@ -12,7 +12,7 @@
                 <button type="button" x-data @click="$dispatch('open-auth-modal')" class="mt-5 rounded-xl bg-amber-600 px-4 py-2 font-bold text-white">Log in or register to claim</button>
             @else
                 @if (! auth()->user()->hasVerifiedEmail())
-                    <a href="{{ route('verification.notice') }}" class="mt-5 inline-block font-semibold text-amber-700 hover:underline">Verify your email before requesting a claim</a>
+                    <a wire:navigate href="{{ route('verification.notice') }}" class="mt-5 inline-block font-semibold text-amber-700 hover:underline">Verify your email before requesting a claim</a>
                 @else
                     <form method="POST" action="{{ route('businesses.claim.store', $business) }}" class="mt-5 space-y-4">
                         @csrf

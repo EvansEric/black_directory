@@ -1,9 +1,9 @@
 @component('layouts.app', ['title' => 'Verified reviews | Noir Directory'])
     <livewire:navigation />
     <main class="mx-auto w-full max-w-3xl grow px-4 py-10 sm:px-6">
-        <a href="{{ route('home') }}" class="text-sm font-semibold text-amber-700 hover:underline">&larr; Directory</a>
+        <a wire:navigate href="{{ route('home') }}" class="text-sm font-semibold text-amber-700 hover:underline">&larr; Directory</a>
         <h1 class="mt-4 font-serif text-3xl font-bold text-slate-900">Verified reviews for {{ $business->name }}</h1>
-        <a href="{{ route('businesses.show', $business) }}" class="mt-3 inline-block text-sm font-semibold text-amber-700 hover:underline">View business profile</a>
+        <a wire:navigate href="{{ route('businesses.show', $business) }}" class="mt-3 inline-block text-sm font-semibold text-amber-700 hover:underline">View business profile</a>
         <x-review-action :business="$business" />
         <div class="mt-6 space-y-4">
             @forelse ($reviews as $review)

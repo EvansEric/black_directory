@@ -12,6 +12,10 @@ class ToastrManager {
     }
 
     show(message, type = 'success', duration = 5000) {
+        if (!this.region.isConnected) {
+            document.body.append(this.region);
+        }
+
         const toast = this.createToast(message, type);
         const closeButton = this.createButton('Dismiss', 'toastr-close', () => this.dismiss(toast));
         closeButton.setAttribute('aria-label', 'Dismiss notification');
@@ -390,6 +394,7 @@ document.addEventListener('alpine:init', () => {
                 const link = document.createElement('a');
                 link.className = 'mt-2 inline-block text-xs font-semibold text-amber-700 hover:underline';
                 link.href = business.profileUrl;
+                link.setAttribute('wire:navigate', '');
                 link.textContent = 'View business profile';
                 content.append(link);
             }

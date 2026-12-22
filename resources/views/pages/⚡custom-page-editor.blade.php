@@ -286,7 +286,7 @@ class extends Component
     }
 }; ?>
 
-<div class="min-h-screen bg-slate-100">
+<div x-data x-on:toastr="window.toastr.show($event.detail.message)" class="min-h-screen bg-slate-100">
     <livewire:navigation />
     <main class="mx-auto w-full max-w-6xl px-4 py-10 sm:px-6">
         <div class="mb-6 flex flex-col gap-4 sm:flex-row sm:items-center sm:justify-between">

@@ -87,6 +87,7 @@ it('publishes section order, colors, uploads, menus, hours, and safe HTML', func
 
     Livewire::actingAs($business->user)
         ->test('pages::custom-page-editor', ['business' => $business])
+        ->assertSeeHtml('x-on:toastr="window.toastr.show($event.detail.message)"')
         ->set('page.primary_color', '#123456')
         ->set('page.hero_title', 'A New Hero')
         ->set('page.about', 'Our new about copy.')
@@ -103,7 +104,7 @@ it('publishes section order, colors, uploads, menus, hours, and safe HTML', func
         ])
         ->call('save')
         ->assertHasNoErrors()
-        ->assertDispatched('toastr');
+        ->assertDispatched('toastr', message: 'Your custom page has been published.');
 
     $page = $business->fresh()->custom_page;
 
@@ -121,6 +122,17 @@ it('publishes section order, colors, uploads, menus, hours, and safe HTML', func
     Storage::disk('public')->assertExists($page['gallery']);
     Storage::disk('public')->assertExists($page['menus'][0]['path']);
     Storage::disk('public')->assertExists($page['menus'][1]['path']);
+});
+
+it('does not show a success toast when the custom page is invalid', function () {
+    $business = customPageBusiness();
+
+    Livewire::actingAs($business->user)
+        ->test('pages::custom-page-editor', ['business' => $business])
+        ->set('page.hero_title', '')
+        ->call('save')
+        ->assertHasErrors(['page.hero_title'])
+        ->assertNotDispatched('toastr');
 });
 
 it('rejects custom page asset paths not already attached to this business', function () {

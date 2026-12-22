@@ -3,6 +3,7 @@
 namespace App\Services;
 
 use App\Models\Business;
+use App\Models\User;
 use Illuminate\Support\Facades\DB;
 use Illuminate\Support\Facades\Log;
 use Laravel\Cashier\Subscription;
@@ -11,15 +12,23 @@ use Symfony\Component\HttpKernel\Exception\HttpException;
 
 class BusinessDeletionService
 {
+    public function __construct(private BusinessSubscriptionManager $subscriptions) {}
+
     public function delete(Business $business): void
     {
-        $this->cancelSubscriptions($business);
-
-        DB::transaction(fn () => $this->deleteRecords($business));
+        DB::transaction(function () use ($business): void {
+            $user = User::query()->lockForUpdate()->findOrFail($business->user_id);
+            $business = Business::query()->lockForUpdate()->findOrFail($business->id);
+            abort_unless($business->user_id === $user->id, 409, 'The listing owner has changed.');
+            $this->cancelSubscriptions($business);
+            $this->deleteRecords($business);
+        });
     }
 
     public function cancelSubscriptions(Business $business): void
     {
+        $this->subscriptions->ensureNoPendingCheckout($business);
+
         $subscriptions = Subscription::query()
             ->where('business_id', $business->id)
             ->whereNotIn('stripe_status', ['canceled', 'incomplete_expired'])

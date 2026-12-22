@@ -516,8 +516,9 @@ class extends Component
                         <div class="rounded-2xl border border-slate-200 bg-white p-6 shadow-sm">
                             <div class="flex items-start justify-between">
                                 <div>
-                                    <p class="text-xs font-semibold text-slate-500 uppercase tracking-wide">Paid Users</p>
+                                    <p class="text-xs font-semibold text-slate-500 uppercase tracking-wide">Paid-plan access</p>
                                     <p class="mt-2 text-3xl font-bold text-slate-900">{{ $usersByPlan['standard'] + $usersByPlan['pro'] }}</p>
+                                    <p class="mt-1 text-xs text-slate-500">Includes trials and complimentary plans</p>
                                 </div>
                                 <div class="rounded-xl bg-emerald-100 p-3 text-emerald-600">
                                     <i class="fa-solid fa-check-circle text-xl"></i>

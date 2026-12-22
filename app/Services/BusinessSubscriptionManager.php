@@ -5,43 +5,54 @@ namespace App\Services;
 use App\Models\Business;
 use App\Models\User;
 use Illuminate\Support\Carbon;
+use Illuminate\Support\Facades\Crypt;
+use Illuminate\Support\Facades\DB;
 use Illuminate\Support\Facades\Log;
+use Illuminate\Support\Str;
 use Laravel\Cashier\Cashier;
 use Laravel\Cashier\Subscription;
+use Stripe\Exception\ApiErrorException;
 use Symfony\Component\HttpKernel\Exception\HttpException;
 
 class BusinessSubscriptionManager
 {
     public function selectFreePlan(Business $business): void
     {
-        $subscription = $business->subscription('default');
+        DB::transaction(function () use ($business): void {
+            $user = User::query()->lockForUpdate()->findOrFail($business->user_id);
+            $business = Business::query()->lockForUpdate()->findOrFail($business->id);
+            abort_unless($business->user_id === $user->id, 409, 'The listing owner has changed.');
+            $this->ensureNoPendingCheckout($business);
 
-        if ($subscription && $subscription->valid()) {
-            try {
-                $subscription->cancel();
-            } catch (\Throwable $exception) {
-                Log::error('Stripe subscription cancellation error: '.$exception->getMessage(), [
-                    'business_id' => $business->id,
-                    'tier' => SubscriptionGating::TIER_FREE,
+            $subscription = $business->subscription('default');
+
+            if ($subscription && $subscription->valid()) {
+                try {
+                    $subscription->cancel();
+                } catch (ApiErrorException $exception) {
+                    Log::error('Stripe subscription cancellation error: '.$exception->getMessage(), [
+                        'business_id' => $business->id,
+                        'tier' => SubscriptionGating::TIER_FREE,
+                    ]);
+
+                    throw new HttpException(502, 'Stripe could not cancel the subscription. Please try again.', $exception);
+                }
+
+                // Keep the paid tier until the period the customer already paid for ends.
+                $business->update([
+                    'subscription_status' => 'canceled',
+                    'subscription_ends_at' => $subscription->ends_at,
                 ]);
 
-                throw new HttpException(502, 'Stripe could not cancel the subscription. Please try again.', $exception);
+                return;
             }
-
-            // Keep the paid tier until the period the customer already paid for ends.
             $business->update([
-                'subscription_status' => 'canceled',
-                'subscription_ends_at' => $subscription->ends_at,
+                'subscription_tier' => SubscriptionGating::TIER_FREE,
+                'subscription_status' => 'active',
+                'billing_cycle' => null,
+                'subscription_ends_at' => null,
             ]);
-
-            return;
-        }
-        $business->update([
-            'subscription_tier' => SubscriptionGating::TIER_FREE,
-            'subscription_status' => 'active',
-            'billing_cycle' => null,
-            'subscription_ends_at' => null,
-        ]);
+        });
     }
 
     private function checkoutPriceId(string $tier, string $cycle): string
@@ -211,22 +222,86 @@ class BusinessSubscriptionManager
 
         $priceId = $this->checkoutPriceId($tier, $cycle);
 
+        $this->reconcileExpiredCheckout($business->user);
+
+        $reservation = DB::transaction(function () use ($business, $tier, $cycle): array {
+            $user = User::query()->lockForUpdate()->findOrFail($business->user_id);
+            $business = Business::query()->lockForUpdate()->findOrFail($business->id);
+            abort_unless($business->user_id === $user->id && $business->is_verified, 409, 'This listing is not eligible for checkout.');
+
+            if (filled($user->checkout_token)) {
+                if ($user->checkout_business_id === $business->id
+                    && $user->checkout_tier === $tier
+                    && $user->checkout_cycle === $cycle
+                    && filled($user->checkout_session_id)
+                    && filled($user->checkout_session_url)) {
+                    return ['url' => $user->checkout_session_url, 'id' => $user->checkout_session_id];
+                }
+
+                abort(409, 'A checkout is already in progress. Complete or cancel it before starting another.');
+            }
+
+            $otherTrial = $user->businesses()->whereKeyNot($business->id)
+                ->where('subscription_status', 'local_trial')
+                ->where('subscription_ends_at', '>', now())
+                ->exists();
+            abort_if($otherTrial, 409, 'Subscribe from the listing with your active trial.');
+            abort_if(
+                $user->paid_trial_started_at?->copy()->addDays(30)->isFuture() && $business->subscription('default')?->valid(),
+                409,
+                'A subscription is already scheduled for this trial.',
+            );
+
+            $token = (string) Str::uuid();
+            $expiresAt = now()->addMinutes(33);
+            $user->forceFill([
+                'checkout_token' => $token,
+                'checkout_expires_at' => $expiresAt,
+                'checkout_business_id' => $business->id,
+                'checkout_tier' => $tier,
+                'checkout_cycle' => $cycle,
+                'checkout_session_id' => null,
+                'checkout_session_url' => null,
+            ])->save();
+
+            return [
+                'token' => $token,
+                'expires_at' => $expiresAt->subMinute()->timestamp,
+                'trial_ends_at' => $business->subscription_status === 'local_trial' && $business->subscription_ends_at?->isFuture()
+                    ? $business->subscription_ends_at
+                    : null,
+            ];
+        });
+
+        if (isset($reservation['url'], $reservation['id'])) {
+            return ['url' => $reservation['url'], 'id' => $reservation['id']];
+        }
+
         $metadata = [
             'business_id' => (string) $business->id,
             'tier' => $tier,
             'billing_cycle' => $cycle,
+            'checkout_token' => $reservation['token'],
         ];
 
         try {
-            $checkout = $business->newSubscription('default', $priceId)
-                ->withMetadata($metadata)
-                ->checkout([
-                    'success_url' => route('subscriptions.success', ['business' => $business->id]).'?session_id={CHECKOUT_SESSION_ID}',
-                    'cancel_url' => url('/?subscription=canceled&business_id='.$business->id),
-                    'metadata' => $metadata,
-                    'managed_payments' => ['enabled' => false],
-                    'payment_method_types' => ['card', 'link'],
-                ]);
+            $builder = $business->newSubscription('default', $priceId)->withMetadata($metadata);
+            $trialEndsAt = $reservation['trial_ends_at'];
+            if ($trialEndsAt && $trialEndsAt->greaterThan(now()->addHours(48)->addMinute())) {
+                $builder->trialUntil($trialEndsAt);
+            } elseif ($trialEndsAt) {
+                $builder->anchorBillingCycleOn($trialEndsAt)->noProrate();
+            }
+
+            $checkout = $builder->checkout([
+                'success_url' => route('subscriptions.success', ['business' => $business->id]).'?session_id={CHECKOUT_SESSION_ID}',
+                'cancel_url' => url('/?subscription=canceled&business_id='.$business->id),
+                'metadata' => $metadata,
+                'managed_payments' => ['enabled' => false],
+                'payment_method_types' => ['card', 'link'],
+                'payment_method_collection' => 'always',
+                'expires_at' => $reservation['expires_at'],
+            ]);
 
             $session = $checkout->toArray();
             $url = $session['url'] ?? null;
@@ -236,16 +311,149 @@ class BusinessSubscriptionManager
                 throw new \UnexpectedValueException('Stripe returned an incomplete checkout session.');
             }
 
+            User::query()->whereKey($business->user_id)->where('checkout_token', $reservation['token'])->update([
+                'checkout_session_id' => $id,
+                'checkout_session_url' => Crypt::encryptString($url),
+            ]);
+
             return ['url' => $url, 'id' => $id];
-        } catch (\Throwable $exception) {
+        } catch (ApiErrorException|\UnexpectedValueException $exception) {
             Log::error('Stripe checkout error: '.$exception->getMessage(), [
                 'business_id' => $business->id,
                 'tier' => $tier,
                 'billing_cycle' => $cycle,
             ]);
 
-            throw new HttpException(502, 'Stripe could not start checkout. Please try again.', $exception);
+            throw new HttpException(502, 'Stripe could not confirm checkout. Wait for the pending checkout to expire, then cancel it before retrying.', $exception);
         }
+    }
+
+    public function ensureNoPendingCheckout(Business $business): void
+    {
+        abort_if(
+            $business->user()->where('checkout_business_id', $business->id)->whereNotNull('checkout_token')->exists(),
+            409,
+            'Complete or cancel the pending checkout before changing this listing.',
+        );
+    }
+
+    public function hasOtherActiveSubscription(Business $business, mixed $subscriptionId): bool
+    {
+        return is_string($subscriptionId)
+            && $business->subscriptions()
+                ->where('stripe_id', '!=', $subscriptionId)
+                ->whereIn('stripe_status', ['active', 'trialing'])
+                ->where(fn ($query) => $query->whereNull('ends_at')->orWhere('ends_at', '>', now()))
+                ->exists();
+    }
+
+    public function reconcileExpiredCheckout(User $user): void
+    {
+        $user->refresh();
+        if (blank($user->checkout_token) || $user->checkout_expires_at?->isFuture()) {
+            return;
+        }
+
+        $this->cancelPendingCheckout($user);
+    }
+
+    public function cancelPendingCheckout(User $user): void
+    {
+        $user->refresh();
+        if (blank($user->checkout_token)) {
+            return;
+        }
+
+        abort_unless($user->checkout_expires_at !== null, 409, 'The previous checkout could not be confirmed. Contact support.');
+        $business = $user->businesses()->find($user->checkout_business_id);
+        abort_unless($business !== null, 409, 'The previous checkout could not be confirmed. Contact support.');
+
+        if (blank($user->checkout_session_id)) {
+            abort_if($user->checkout_expires_at->isFuture(), 409, 'The previous checkout is still being processed. Please try again after it expires.');
+
+            if (blank($business->stripe_id)) {
+                $this->finishCheckout($business, $user->checkout_token);
+
+                return;
+            }
+
+            try {
+                $sessions = Cashier::stripe()->checkout->sessions->all([
+                    'customer' => $business->stripe_id,
+                    'created' => ['gte' => $user->checkout_expires_at->copy()->subMinutes(38)->timestamp],
+                    'limit' => 100,
+                ]);
+                $matches = [];
+                foreach ($sessions->autoPagingIterator() as $session) {
+                    if (($session->metadata->checkout_token ?? null) === $user->checkout_token) {
+                        $matches[] = $session->id;
+                    }
+                }
+            } catch (ApiErrorException $exception) {
+                Log::warning('Stripe checkout lookup failed.', ['user_id' => $user->id, 'exception' => $exception]);
+
+                throw new HttpException(502, 'Stripe could not confirm the previous checkout. Please try again.', $exception);
+            }
+
+            abort_if(count($matches) > 1, 409, 'Multiple checkout sessions need review. Contact support.');
+            if ($matches === []) {
+                $this->finishCheckout($business, $user->checkout_token);
+
+                return;
+            }
+
+            $user->checkout_session_id = $matches[0];
+        }
+
+        try {
+            $session = Cashier::stripe()->checkout->sessions->retrieve($user->checkout_session_id)->toArray();
+        } catch (ApiErrorException $exception) {
+            Log::warning('Stripe checkout reconciliation failed.', ['user_id' => $user->id, 'exception' => $exception]);
+
+            throw new HttpException(502, 'Stripe could not confirm the previous checkout. Please try again.', $exception);
+        }
+
+        abort_unless(
+            ($session['metadata']['checkout_token'] ?? null) === $user->checkout_token
+                && ($session['metadata']['business_id'] ?? null) === (string) $business->id
+                && ($session['customer'] ?? null) === $business->stripe_id,
+            409,
+            'The previous checkout could not be confirmed. Contact support.',
+        );
+
+        if (($session['status'] ?? null) === 'complete' && $this->syncFromCheckoutSession($business, $user->checkout_session_id)) {
+            abort(409, 'Checkout was already completed and your subscription has been updated.');
+        }
+
+        if (($session['status'] ?? null) === 'open') {
+            try {
+                $session = Cashier::stripe()->checkout->sessions->expire($user->checkout_session_id)->toArray();
+            } catch (ApiErrorException $exception) {
+                Log::warning('Stripe checkout cancellation failed.', ['user_id' => $user->id, 'exception' => $exception]);
+
+                throw new HttpException(502, 'Stripe could not cancel the pending checkout. Please try again.', $exception);
+            }
+        }
+
+        abort_unless(($session['status'] ?? null) === 'expired', 409, 'The previous checkout is still being processed. Please try again later.');
+        $this->finishCheckout($business, $user->checkout_token);
+    }
+
+    private function finishCheckout(Business $business, mixed $token): void
+    {
+        if (! is_string($token) || $token === '') {
+            return;
+        }
+
+        User::query()->whereKey($business->user_id)->where('checkout_token', $token)->update([
+            'checkout_token' => null,
+            'checkout_expires_at' => null,
+            'checkout_business_id' => null,
+            'checkout_tier' => null,
+            'checkout_cycle' => null,
+            'checkout_session_id' => null,
+            'checkout_session_url' => null,
+        ]);
     }
 
     /**
@@ -259,6 +467,21 @@ class BusinessSubscriptionManager
             $business->update([
                 'subscription_tier' => SubscriptionGating::TIER_FREE,
                 'subscription_status' => 'active',
+                'billing_cycle' => null,
+                'subscription_ends_at' => null,
+            ]);
+
+            return;
+        }
+
+        if (in_array($subscription['status'] ?? null, ['canceled', 'incomplete_expired'], true)) {
+            if ($this->hasOtherActiveSubscription($business, $subscription['id'] ?? null)) {
+                return;
+            }
+
+            $business->update([
+                'subscription_tier' => SubscriptionGating::TIER_FREE,
+                'subscription_status' => 'canceled',
                 'billing_cycle' => null,
                 'subscription_ends_at' => null,
             ]);
@@ -282,7 +505,9 @@ class BusinessSubscriptionManager
             $data['billing_cycle'] = $cycle;
         }
 
-        $periodEnd = $subscription['current_period_end'] ?? $item['current_period_end'] ?? null;
+        $periodEnd = ($subscription['status'] ?? null) === 'trialing'
+            ? ($subscription['trial_end'] ?? null)
+            : ($subscription['current_period_end'] ?? $item['current_period_end'] ?? null);
         if ($periodEnd) {
             $data['subscription_ends_at'] = date('Y-m-d H:i:s', $periodEnd);
         }
@@ -312,7 +537,11 @@ class BusinessSubscriptionManager
 
         if (($session['metadata']['business_id'] ?? null) !== (string) $business->id
             || ($session['mode'] ?? null) !== 'subscription'
-            || ! is_array($subscription)) {
+            || ($session['status'] ?? null) !== 'complete'
+            || ! in_array($session['payment_status'] ?? null, ['paid', 'no_payment_required'], true)
+            || ($session['customer'] ?? null) !== $business->stripe_id
+            || ! is_array($subscription)
+            || ! in_array($subscription['status'] ?? null, ['active', 'trialing', 'canceled', 'incomplete_expired'], true)) {
             return false;
         }
 
@@ -323,6 +552,7 @@ class BusinessSubscriptionManager
 
         $this->recordCashierSubscription($business, $subscription);
         $this->syncFromStripeSubscription($business, $subscription);
+        $this->finishCheckout($business, $session['metadata']['checkout_token'] ?? null);
 
         return true;
     }
@@ -346,6 +576,7 @@ class BusinessSubscriptionManager
                 'stripe_status' => $subscription['status'] ?? 'active',
                 'stripe_price' => $priceId,
                 'quantity' => $item['quantity'] ?? 1,
+                'trial_ends_at' => isset($subscription['trial_end']) ? Carbon::createFromTimestamp($subscription['trial_end']) : null,
                 'ends_at' => null,
             ],
         );
@@ -391,24 +622,42 @@ class BusinessSubscriptionManager
 
     public function cancel(Business $business): Business
     {
-        $subscription = $business->subscription('default');
+        return DB::transaction(function () use ($business): Business {
+            $user = User::query()->lockForUpdate()->findOrFail($business->user_id);
+            $business = Business::query()->lockForUpdate()->findOrFail($business->id);
+            abort_unless($business->user_id === $user->id, 409, 'The listing owner has changed.');
+            $this->ensureNoPendingCheckout($business);
 
-        if ($subscription && $subscription->valid() && filled(config('cashier.secret'))) {
-            try {
-                $subscription->cancel();
-            } catch (\Throwable $exception) {
-                Log::error('Stripe cancellation error: '.$exception->getMessage(), [
-                    'business_id' => $business->id,
+            if ($business->subscription_status === 'local_trial') {
+                $business->update([
+                    'subscription_tier' => SubscriptionGating::TIER_FREE,
+                    'subscription_status' => 'active',
+                    'billing_cycle' => null,
+                    'subscription_ends_at' => null,
                 ]);
 
-                throw new HttpException(502, 'Stripe could not cancel the subscription. Please try again.', $exception);
+                return $business->refresh();
             }
 
-            $business->update(['subscription_ends_at' => $subscription->ends_at]);
-        }
+            $subscription = $business->subscription('default');
 
-        $business->update(['subscription_status' => 'canceled']);
+            if ($subscription && $subscription->valid() && filled(config('cashier.secret'))) {
+                try {
+                    $subscription->cancel();
+                } catch (ApiErrorException $exception) {
+                    Log::error('Stripe cancellation error: '.$exception->getMessage(), [
+                        'business_id' => $business->id,
+                    ]);
 
-        return $business->refresh();
+                    throw new HttpException(502, 'Stripe could not cancel the subscription. Please try again.', $exception);
+                }
+
+                $business->update(['subscription_ends_at' => $subscription->ends_at]);
+            }
+
+            $business->update(['subscription_status' => 'canceled']);
+
+            return $business->refresh();
+        });
     }
 }

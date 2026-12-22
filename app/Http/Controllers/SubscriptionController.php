@@ -84,7 +84,7 @@ class SubscriptionController extends Controller
             return redirect('/')->with('status', 'Your plan has been upgraded.');
         }
 
-        return redirect('/')->with('status', 'Payment received. Your plan will update shortly.');
+        return redirect('/')->with('status', 'Checkout could not be confirmed yet. Your plan will update after Stripe confirms it.');
     }
 
     /**

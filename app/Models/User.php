@@ -2,6 +2,7 @@
 
 namespace App\Models;
 
+use Carbon\CarbonInterface;
 use Database\Factories\UserFactory;
 use Illuminate\Contracts\Auth\MustVerifyEmail;
 use Illuminate\Database\Eloquent\Attributes\Fillable;
@@ -29,6 +30,14 @@ use Illuminate\Support\Str;
  * @property string|null $pending_plan_tier
  * @property string|null $pending_billing_cycle
  * @property Carbon|null $pending_plan_ends_at
+ * @property CarbonInterface|null $paid_trial_started_at
+ * @property CarbonInterface|null $checkout_expires_at
+ * @property int|null $checkout_business_id
+ * @property string|null $checkout_token
+ * @property string|null $checkout_tier
+ * @property string|null $checkout_cycle
+ * @property string|null $checkout_session_id
+ * @property string|null $checkout_session_url
  * @property string|null $two_factor_secret
  * @property array<int, string>|null $two_factor_recovery_codes
  * @property Carbon|null $two_factor_confirmed_at
@@ -39,7 +48,7 @@ use Illuminate\Support\Str;
  * @property Carbon|null $updated_at
  */
 #[Fillable(['name', 'email', 'password', 'google_id', 'avatar', 'is_admin', 'is_active', 'is_super_admin'])]
-#[Hidden(['password', 'remember_token', 'two_factor_secret', 'two_factor_recovery_codes'])]
+#[Hidden(['password', 'remember_token', 'two_factor_secret', 'two_factor_recovery_codes', 'checkout_token', 'checkout_session_id', 'checkout_session_url'])]
 class User extends Authenticatable implements MustVerifyEmail
 {
     /** @use HasFactory<UserFactory> */
@@ -63,7 +72,11 @@ class User extends Authenticatable implements MustVerifyEmail
             'is_active' => 'boolean',
             'is_super_admin' => 'boolean',
             'auth_session_version' => 'integer',
+            'checkout_business_id' => 'integer',
+            'checkout_session_url' => 'encrypted',
             'pending_plan_ends_at' => 'datetime',
+            'paid_trial_started_at' => 'datetime',
+            'checkout_expires_at' => 'datetime',
             'two_factor_secret' => 'encrypted',
             'two_factor_recovery_codes' => 'encrypted:array',
             'two_factor_confirmed_at' => 'datetime',

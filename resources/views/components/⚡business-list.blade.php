@@ -592,7 +592,7 @@ new class extends Component
                                 <span class="bg-amber-400 text-slate-950 text-[11px] font-bold px-2 py-1 rounded-lg flex items-center gap-1" data-featured-tag>
                                     <i class="fa-solid fa-star text-[9px]"></i> Featured
                                 </span>
-                            @elseif ($business->subscription_tier === 'standard')
+                            @elseif (\App\Services\SubscriptionGating::getEffectiveTier($business) === 'standard')
                                 <span class="bg-slate-700 text-white text-[11px] font-semibold px-2 py-1 rounded-lg flex items-center gap-1">
                                     <i class="fa-solid fa-check text-[9px]"></i> Standard
                                 </span>

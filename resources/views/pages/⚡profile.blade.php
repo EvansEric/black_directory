@@ -92,6 +92,9 @@ class extends Component
                             <p class="mt-1 text-xs font-semibold text-slate-500">
                                 {{ \App\Services\SubscriptionGating::TIERS[\App\Services\SubscriptionGating::getEffectiveTier($business)]['name'] }} plan
                             </p>
+                            @if ($business->subscription_status === 'local_trial' && $business->subscription_ends_at?->isFuture())
+                                <p class="mt-1 text-xs text-slate-500">Free trial ends {{ $business->subscription_ends_at->format('M j, Y') }}. Subscribe to keep paid features.</p>
+                            @endif
                         </div>
                     </div>
 

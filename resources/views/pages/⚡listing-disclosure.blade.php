@@ -35,6 +35,11 @@ class extends Component {};
                 </section>
 
                 <section>
+                    <h2 class="mb-2 text-lg font-bold text-slate-900">Free trial</h2>
+                    <p>Eligible accounts with a verified listing can try one paid plan free for 30 days, once per account. No payment method is required. The listing returns to Free after the trial unless you subscribe. If you subscribe during the trial, billing begins when the trial ends. Selecting Free during the trial ends it immediately and the trial cannot be restarted.</p>
+                </section>
+
+                <section>
                     <h2 class="mb-2 text-lg font-bold text-slate-900">Paid plans and renewal</h2>
                     <p>Paid subscriptions renew on the selected monthly or annual billing cycle until canceled. Plan prices and features are shown on the <a href="{{ route('pricing') }}" class="font-semibold text-amber-700 underline hover:text-amber-600">pricing page</a> and at checkout.</p>
                 </section>

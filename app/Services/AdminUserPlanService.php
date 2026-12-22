@@ -54,6 +54,7 @@ class AdminUserPlanService
 
             $user->businesses()
                 ->whereNull('billing_cycle')
+                ->where('subscription_status', '!=', 'local_trial')
                 ->whereDoesntHave('subscriptions')
                 ->update([
                     'subscription_tier' => SubscriptionGating::TIER_FREE,
@@ -74,6 +75,7 @@ class AdminUserPlanService
         $user->businesses()
             ->where('is_verified', true)
             ->whereNull('billing_cycle')
+            ->where('subscription_status', '!=', 'local_trial')
             ->whereDoesntHave('subscriptions')
             ->update([
                 'subscription_tier' => $tier,

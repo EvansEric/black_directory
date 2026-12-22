@@ -3,12 +3,14 @@
 use App\Models\Business;
 use App\Models\User;
 use App\Services\BusinessSubscriptionManager;
+use App\Services\PaidTrialService;
 use App\Services\PendingPlanSelection;
 use App\Services\SubscriptionGating;
 use Illuminate\Support\Facades\Auth;
 use Illuminate\Support\Facades\Session;
 use Livewire\Attributes\On;
 use Livewire\Component;
+use Symfony\Component\HttpKernel\Exception\HttpException;
 
 new class extends Component
 {
@@ -128,6 +130,10 @@ new class extends Component
             return null;
         }
 
+        if ($business?->subscription_status === 'local_trial' && $business->subscription_ends_at?->isFuture()) {
+            return 'Selecting Free ends your trial immediately. The trial cannot be restarted.';
+        }
+
         if ($business) {
             $tier = SubscriptionGating::getEffectiveTier($business);
             $ends = $business->subscription_ends_at;
@@ -154,6 +160,12 @@ new class extends Component
 
     public function isCurrentSelection(): bool
     {
+        if ($this->business?->subscription_status === 'local_trial'
+            && $this->business->subscription_ends_at?->isFuture()
+            && $this->selectedTier !== SubscriptionGating::TIER_FREE) {
+            return false;
+        }
+
         if (! $this->business && Auth::check() && ! Auth::user()->businesses()->exists()) {
             return false;
         }
@@ -226,6 +238,56 @@ new class extends Component
         $this->billingCycle = $cycle;
     }
 
+    public function canStartTrial(): bool
+    {
+        return Auth::check()
+            && $this->business !== null
+            && in_array($this->selectedTier, [SubscriptionGating::TIER_STANDARD, SubscriptionGating::TIER_PRO], true)
+            && app(PaidTrialService::class)->isEligible(Auth::user(), $this->business);
+    }
+
+    public function startTrial(PaidTrialService $trials): void
+    {
+        $this->validate(['selectedTier' => ['required', 'in:standard,pro']]);
+        abort_unless(Auth::check(), 403);
+        $business = Business::query()->findOrFail($this->businessId);
+
+        try {
+            $business = $trials->start(Auth::user(), $business, $this->selectedTier);
+        } catch (HttpException $exception) {
+            if ($exception->getStatusCode() !== 409) {
+                throw $exception;
+            }
+
+            $this->addError('plan', $exception->getMessage());
+
+            return;
+        }
+
+        Session::flash('status', 'Your free trial is active until '.$business->subscription_ends_at->format('M j, Y').'. No payment method is required.');
+        $this->redirect(route('profile'));
+    }
+
+    public function cancelPendingCheckout(BusinessSubscriptionManager $subscriptions): void
+    {
+        abort_unless(Auth::check(), 403);
+
+        try {
+            $subscriptions->cancelPendingCheckout(Auth::user());
+        } catch (HttpException $exception) {
+            if (! in_array($exception->getStatusCode(), [409, 502], true)) {
+                throw $exception;
+            }
+
+            $this->addError('plan', $exception->getMessage());
+
+            return;
+        }
+
+        Session::flash('status', 'Your pending checkout has been canceled.');
+        $this->redirect(route('profile'));
+    }
+
     public function checkout(BusinessSubscriptionManager $subscriptions): mixed
     {
         if ($this->selectedTier !== SubscriptionGating::TIER_FREE && ! $this->canSelectPaidPlan()) {
@@ -262,7 +324,17 @@ new class extends Component
 
         if ($this->selectedTier === SubscriptionGating::TIER_FREE) {
             $notice = $this->downgradeNotice();
-            $subscriptions->selectFreePlan($business);
+            try {
+                $subscriptions->selectFreePlan($business);
+            } catch (HttpException $exception) {
+                if ($exception->getStatusCode() !== 409) {
+                    throw $exception;
+                }
+
+                $this->addError('plan', $exception->getMessage());
+
+                return null;
+            }
 
             if ($notice) {
                 // The status banner is rendered on a full page load.
@@ -284,7 +356,17 @@ new class extends Component
             return null;
         }
 
-        $checkout = $subscriptions->createCheckout($business, $this->selectedTier, $this->billingCycle);
+        try {
+            $checkout = $subscriptions->createCheckout($business, $this->selectedTier, $this->billingCycle);
+        } catch (HttpException $exception) {
+            if ($exception->getStatusCode() !== 409) {
+                throw $exception;
+            }
+
+            $this->addError('plan', $exception->getMessage());
+
+            return null;
+        }
 
         return redirect()->away($checkout['url'], 303);
     }
@@ -472,6 +554,11 @@ new class extends Component
                 @error('plan')
                     <span class="block mb-1 font-semibold text-red-700" role="alert">{{ $message }}</span>
                 @enderror
+                @if ($this->canStartTrial())
+                    <span class="block mb-1 font-semibold text-emerald-700">Try this plan free for 30 days. No card required; one trial per account. Your plan returns to Free unless you subscribe.</span>
+                @elseif ($this->business?->subscription_status === 'local_trial' && $this->business->subscription_ends_at?->isFuture())
+                    <span class="block mb-1 font-semibold text-emerald-700">Your trial ends {{ $this->business->subscription_ends_at->format('M j, Y') }}. Subscribe before then to start billing when it ends.</span>
+                @endif
                 <span>{{ $selectedTier === 'free' ? 'No payment required for the Free plan.' : 'Secure payment powered by Stripe. Pay with card, Apple Pay, Google Pay, or Link. Cancel anytime.' }}</span>
                 @if ($selectedTier !== 'free')
                     <span class="mt-1 block">Paid plans require a verified listing and renew on the selected billing cycle until canceled.</span>
@@ -479,6 +566,17 @@ new class extends Component
                 <a href="{{ route('listing-disclosure') }}" target="_blank" rel="noopener noreferrer" class="mt-1 inline-block font-semibold text-amber-700 underline hover:text-amber-600">Listing and subscription disclosure</a>
             </div>
 
+            <div class="flex w-full flex-col gap-2 sm:w-auto">
+            @if (auth()->check() && filled(auth()->user()->checkout_token))
+                <button type="button" wire:click="cancelPendingCheckout" wire:loading.attr="disabled" wire:target="cancelPendingCheckout" class="w-full rounded-xl border border-slate-400 px-8 py-3.5 text-sm font-bold text-slate-700 transition hover:bg-slate-50 disabled:opacity-50">
+                    Cancel pending checkout
+                </button>
+            @endif
+            @if ($this->canStartTrial())
+                <button type="button" wire:click="startTrial" wire:loading.attr="disabled" wire:target="startTrial" class="w-full rounded-xl border border-amber-600 px-8 py-3.5 text-sm font-bold text-amber-700 transition hover:bg-amber-50 disabled:opacity-50">
+                    Start 30-day Free Trial
+                </button>
+            @endif
             <button
                 wire:click="checkout"
                 type="button"
@@ -489,6 +587,7 @@ new class extends Component
                 <span wire:loading.remove wire:target="checkout">{{ $this->isCurrentSelection() ? 'This is your current plan' : ($selectedTier === 'free' ? 'Choose Free Plan' : 'Proceed to Checkout ($'.($selectedTier === 'pro' ? ($billingCycle === 'annual' ? '95.90/yr' : '9.99/mo') : ($billingCycle === 'annual' ? '47.90/yr' : '4.99/mo')).')') }}</span>
                 <span wire:loading wire:target="checkout">Preparing Checkout...</span>
             </button>
+            </div>
         </div>
     </div>
 </div>

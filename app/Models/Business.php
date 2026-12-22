@@ -369,13 +369,13 @@ class Business extends Model
                 EXISTS (SELECT 1 FROM users WHERE users.id = businesses.user_id AND users.is_admin = 1)
                 OR (businesses.is_verified = 1 AND (
                     (LOWER(COALESCE(businesses.subscription_tier, 'free')) IN ('standard', 'basic', 'pro', 'featured')
-                        AND (LOWER(COALESCE(businesses.subscription_status, 'active')) IN ('active', 'trialing') OR businesses.subscription_ends_at > ?))
+                        AND (LOWER(COALESCE(businesses.subscription_status, 'active')) = 'active' OR businesses.subscription_ends_at > ?))
                     OR EXISTS (SELECT 1 FROM users WHERE users.id = businesses.user_id
                         AND LOWER(COALESCE(users.complimentary_plan_tier, 'free')) IN ('standard', 'pro'))
                     OR EXISTS (SELECT 1 FROM businesses AS perk_plan_business
                         WHERE perk_plan_business.user_id = businesses.user_id AND perk_plan_business.is_verified = 1
                         AND LOWER(COALESCE(perk_plan_business.subscription_tier, 'free')) IN ('pro', 'featured')
-                        AND (LOWER(COALESCE(perk_plan_business.subscription_status, 'active')) IN ('active', 'trialing') OR perk_plan_business.subscription_ends_at > ?))
+                        AND (LOWER(COALESCE(perk_plan_business.subscription_status, 'active')) = 'active' OR perk_plan_business.subscription_ends_at > ?))
                 ))
             )", [$now, $now]);
     }
@@ -528,7 +528,7 @@ class Business extends Model
                     AND (
                         (
                             LOWER(COALESCE(subscription_tier, 'free')) IN ('pro', 'featured')
-                            AND (LOWER(COALESCE(subscription_status, 'active')) IN ('active', 'trialing') OR subscription_ends_at > ?)
+                            AND (LOWER(COALESCE(subscription_status, 'active')) = 'active' OR subscription_ends_at > ?)
                         )
                         OR EXISTS (
                             SELECT 1
@@ -571,7 +571,7 @@ class Business extends Model
                     AND (
                         (
                             LOWER(COALESCE(subscription_tier, 'free')) IN ('standard', 'basic')
-                            AND (LOWER(COALESCE(subscription_status, 'active')) IN ('active', 'trialing') OR subscription_ends_at > ?)
+                            AND (LOWER(COALESCE(subscription_status, 'active')) = 'active' OR subscription_ends_at > ?)
                         )
                         OR EXISTS (
                             SELECT 1

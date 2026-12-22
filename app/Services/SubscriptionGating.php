@@ -68,7 +68,7 @@ class SubscriptionGating
 
         $status = strtolower($listing->subscription_status ?? 'active');
 
-        if (in_array($status, ['active', 'trialing'], true)) {
+        if ($status === 'active') {
             return true;
         }
 

@@ -155,7 +155,11 @@ new class extends Component
                                         @endif
                                         @if ($planEnds && $planEnds->isFuture())
                                             <span class="block text-[11px] {{ $planEnding ? 'text-red-600' : 'text-slate-500' }}" data-plan-time-left>
-                                                @if ($planEnding)
+                                                @if ($planBusiness?->subscription_status === 'local_trial')
+                                                    Trial ends {{ $planEnds->format('M j, Y') }} &middot; then Free
+                                                @elseif ($planBusiness?->subscription_status === 'trialing')
+                                                    Trial ends {{ $planEnds->format('M j, Y') }} &middot; billing begins
+                                                @elseif ($planEnding)
                                                     Ends {{ $planEnds->diffForHumans() }} &middot; then Free
                                                 @else
                                                     Renews {{ $planEnds->diffForHumans() }} ({{ $planEnds->diffInDays(now(), true) < 1 ? 'less than a day' : (int) ceil($planEnds->diffInDays(now(), true)).' days left' }})

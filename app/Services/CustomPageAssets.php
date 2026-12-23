@@ -70,6 +70,13 @@ class CustomPageAssets
             $paths[] = is_array($menu) ? ($menu['path'] ?? null) : null;
         }
 
+        foreach (is_array($page['section_content'] ?? null) ? $page['section_content'] : [] as $section) {
+            if (is_array($section)) {
+                unset($section['section_content']);
+                array_push($paths, ...$this->paths($section));
+            }
+        }
+
         return array_values(array_unique(array_filter($paths, fn (mixed $path): bool => is_string($path) && $path !== '')));
     }
 

@@ -6,7 +6,9 @@ use App\Models\Business;
 
 class CustomPageContent
 {
-    public const SECTIONS = ['hero', 'about', 'gallery', 'videos', 'menus', 'contact', 'hours', 'social', 'reviews', 'html'];
+    public const DEFAULT_SECTIONS = ['hero', 'about', 'gallery', 'videos', 'menus', 'contact', 'hours', 'social', 'reviews', 'html'];
+
+    public const SECTIONS = [...self::DEFAULT_SECTIONS, 'divider'];
 
     /** @return array<string, mixed> */
     public function defaults(Business $business): array
@@ -33,7 +35,9 @@ class CustomPageContent
                 'Sunday' => '',
             ],
             'custom_html' => '',
-            'sections' => self::SECTIONS,
+            'sections' => self::DEFAULT_SECTIONS,
+            'section_types' => [],
+            'section_content' => [],
             'enabled' => [
                 'hero' => true,
                 'about' => true,
@@ -74,17 +78,35 @@ class CustomPageContent
             }
         }
 
-        $allowedSections = self::SECTIONS;
-        $savedSections = array_values(array_unique(array_intersect(
-            $content['sections'] ?? [],
-            $allowedSections
-        )));
-        $content['sections'] = [...$savedSections, ...array_diff($allowedSections, $savedSections)];
+        $content['section_types'] = is_array($saved['section_types'] ?? null) ? $saved['section_types'] : [];
+        $content['section_content'] = is_array($saved['section_content'] ?? null) ? $saved['section_content'] : [];
+        $allowedSections = [...self::SECTIONS, ...array_keys($content['section_types'])];
+        $savedSections = array_values(array_unique(array_intersect($content['sections'] ?? [], $allowedSections)));
+        $content['sections'] = isset($saved['sections_version'])
+            ? $savedSections
+            : [...$savedSections, ...array_diff(self::DEFAULT_SECTIONS, $savedSections)];
 
-        if ($content['sections'] === []) {
-            $content['sections'] = $defaults['sections'];
+        foreach ($content['section_types'] as $id => $type) {
+            $content['section_content'][$id] = array_replace_recursive(
+                $this->sectionDefaults($business),
+                is_array($content['section_content'][$id] ?? null) ? $content['section_content'][$id] : [],
+            );
+            foreach (['gallery', 'menus'] as $key) {
+                if (isset($saved['section_content'][$id][$key]) && is_array($saved['section_content'][$id][$key])) {
+                    $content['section_content'][$id][$key] = $saved['section_content'][$id][$key];
+                }
+            }
         }
 
         return $content;
+    }
+
+    /** @return array<string, mixed> */
+    public function sectionDefaults(Business $business): array
+    {
+        return array_intersect_key(
+            [...$this->defaults($business), 'about' => '', 'gallery' => []],
+            array_flip(['hero_image', 'hero_title', 'hero_subtitle', 'hero_button', 'about', 'gallery', 'gallery_lightbox', 'menus', 'hours', 'custom_html']),
+        );
     }
 }

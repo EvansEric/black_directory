@@ -2,6 +2,7 @@ import L from 'leaflet';
 import 'leaflet/dist/leaflet.css';
 import nearMe from './near-me.js';
 import businessShare from './business-share.js';
+import businessHours from './business-hours.js';
 
 class ToastrManager {
     constructor() {
@@ -276,6 +277,7 @@ document.addEventListener('click', async (event) => {
 
 document.addEventListener('alpine:init', () => {
     Alpine.data('businessShare', businessShare);
+    Alpine.data('businessHours', businessHours);
 
     Alpine.data('recaptchaForm', () => ({
         recaptchaBusy: false,

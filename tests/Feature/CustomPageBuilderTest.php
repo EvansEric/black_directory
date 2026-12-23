@@ -136,6 +136,23 @@ it('does not show a success toast when the custom page is invalid', function () 
         ->assertNotDispatched('toastr');
 });
 
+it('provides time dialogs for each hours section while retaining custom hours', function () {
+    $business = customPageBusiness(['custom_page' => ['hours' => ['Monday' => 'By appointment']]]);
+    $editor = Livewire::actingAs($business->user)
+        ->test('pages::custom-page-editor', ['business' => $business])
+        ->assertSeeHtml('type="time"')
+        ->assertSeeHtml('aria-label="Choose Monday hours"')
+        ->assertSet('page.hours.Monday', 'By appointment')
+        ->call('addSection', 'hours');
+    $id = array_key_first($editor->get('page.section_types'));
+
+    $editor->set("page.section_content.$id.hours.Monday", '10:00 PM - 2:00 AM')
+        ->call('saveDraft')->assertHasNoErrors();
+
+    expect($business->fresh()->custom_page_draft['hours']['Monday'])->toBe('By appointment')
+        ->and($business->fresh()->custom_page_draft['section_content'][$id]['hours']['Monday'])->toBe('10:00 PM - 2:00 AM');
+});
+
 it('saves and reloads a draft without publishing, then publishes it', function () {
     $business = customPageBusiness(['custom_page' => ['hero_title' => 'Live title']]);
 
@@ -434,6 +451,121 @@ it('saves section order from drag and arrow controls only when requested', funct
 
     $this->get(route('business.link', $business->custom_slug))
         ->assertOk();
+});
+
+it('adds reusable dividers without changing existing pages', function () {
+    $business = customPageBusiness([
+        'custom_page' => [
+            'hero_title' => 'Original heading',
+            'sections' => ['hero', 'about'],
+        ],
+    ]);
+
+    expect(app(CustomPageContent::class)->forBusiness($business)['sections'])->not->toContain('divider');
+    $this->get(route('business.link', $business->custom_slug))->assertDontSeeHtml('data-custom-page-divider');
+
+    $editor = Livewire::actingAs($business->user)
+        ->test('pages::custom-page-editor', ['business' => $business])
+        ->assertSeeHtml('<option value="divider">Divider</option>')
+        ->call('addSection', 'divider')
+        ->call('addSection', 'divider');
+    [$first, $second] = array_keys($editor->get('page.section_types'));
+
+    $editor->call('moveSectionTo', $first, 1)
+        ->set("page.enabled.$second", false)
+        ->assertSeeHtml('data-builder-section="divider"')
+        ->call('saveDraft')->assertHasNoErrors();
+
+    $this->get(route('business.link', $business->custom_slug))->assertDontSeeHtml('data-custom-page-divider');
+    $preview = $this->get(route('businesses.custom-page.preview', $business))
+        ->assertSeeInOrder(['Original heading', 'data-custom-page-divider', 'Meet Custom Shop'], false);
+    expect(substr_count($preview->getContent(), 'data-custom-page-divider'))->toBe(1);
+
+    Livewire::actingAs($business->user)
+        ->test('pages::custom-page-editor', ['business' => $business->fresh()])
+        ->assertSet('page.sections.1', $first)
+        ->set("page.enabled.$second", true)
+        ->call('save')->assertHasNoErrors();
+    $published = $this->get(route('business.link', $business->custom_slug));
+    expect(substr_count($published->getContent(), 'data-custom-page-divider'))->toBe(2);
+});
+
+it('adds independently editable sections and preserves their order and visibility through draft and publication', function () {
+    $business = customPageBusiness(['custom_page' => ['about' => 'Original story']]);
+    $editor = Livewire::actingAs($business->user)
+        ->test('pages::custom-page-editor', ['business' => $business])
+        ->call('addSection', 'about')
+        ->call('addSection', 'about');
+
+    $ids = array_keys($editor->get('page.section_types'));
+    [$first, $second] = $ids;
+
+    $editor->assertSeeHtml('wire:sort:item="'.$first.'"')
+        ->set("page.section_content.$first.about", 'First new story')
+        ->set("page.section_content.$second.about", 'Second new story')
+        ->call('moveSectionTo', $second, 0)
+        ->set("page.enabled.$first", false)
+        ->call('saveDraft')->assertHasNoErrors();
+
+    $this->get(route('business.link', $business->custom_slug))
+        ->assertSee('Original story')->assertDontSee('Second new story');
+    $this->get(route('businesses.custom-page.preview', $business))
+        ->assertSeeInOrder(['Second new story', 'Original story'])
+        ->assertDontSee('First new story');
+
+    Livewire::actingAs($business->user)
+        ->test('pages::custom-page-editor', ['business' => $business->fresh()])
+        ->assertSet('page.sections.0', $second)
+        ->assertSet("page.section_content.$first.about", 'First new story')
+        ->set("page.enabled.$first", true)
+        ->call('moveSectionTo', $first, 2)
+        ->call('moveSection', $first, -1)
+        ->call('save')->assertHasNoErrors();
+
+    $this->get(route('business.link', $business->custom_slug))
+        ->assertSeeInOrder(['Second new story', 'First new story', 'Original story']);
+});
+
+it('keeps duplicate section uploads separate and cleans them up when removed', function () {
+    Storage::fake('local');
+    Storage::fake('public');
+    $business = customPageBusiness();
+    $editor = Livewire::actingAs($business->user)
+        ->test('pages::custom-page-editor', ['business' => $business])
+        ->call('addSection', 'gallery');
+    $id = array_key_first($editor->get('page.section_types'));
+
+    $editor->set("sectionGalleryUploads.$id", [UploadedFile::fake()->image('extra.jpg')])
+        ->call('saveDraft')->assertHasNoErrors();
+    $draftPath = $business->fresh()->custom_page_draft['section_content'][$id]['gallery'][0];
+    Storage::disk('local')->assertExists($draftPath);
+    $this->get(app(CustomPageAssets::class)->url($business, $draftPath))->assertOk();
+
+    $editor->call('save')->assertHasNoErrors();
+    $publishedPath = $business->fresh()->custom_page['section_content'][$id]['gallery'][0];
+    Storage::disk('public')->assertExists($publishedPath);
+    Storage::disk('local')->assertMissing($draftPath);
+
+    $editor->call('removeSection', $id)->call('removeSection', 'gallery')
+        ->call('save')->assertHasNoErrors();
+    Storage::disk('public')->assertMissing($publishedPath);
+    expect(app(CustomPageContent::class)->forBusiness($business->fresh())['sections'])->not->toContain('gallery', $id);
+});
+
+it('sanitizes and independently renders added HTML sections', function () {
+    $business = customPageBusiness();
+    $editor = Livewire::actingAs($business->user)
+        ->test('pages::custom-page-editor', ['business' => $business])
+        ->call('addSection', 'html');
+    $id = array_key_first($editor->get('page.section_types'));
+    $editor->set("page.section_content.$id.custom_html", '<h2>Independent HTML</h2><script>alert(1)</script>')
+        ->call('saveDraft')->assertHasNoErrors();
+
+    $this->get(route('businesses.custom-page.preview', $business))
+        ->assertSee('Independent HTML')->assertDontSee('<script>alert(1)</script>', false);
+    $editor->call('save')->assertHasNoErrors();
+    $this->get(route('business.link', $business->custom_slug))
+        ->assertSee('Independent HTML')->assertDontSee('<script>alert(1)</script>', false);
 });
 
 it('renders uploaded menus on the public custom page', function () {

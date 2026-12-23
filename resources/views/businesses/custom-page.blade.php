@@ -6,8 +6,16 @@
         data-business-website="{{ $business->website }}"
         @endunless
     >
-        @foreach ($page['sections'] as $section)
-            @continue(! ($page['enabled'][$section] ?? true))
+        <?php $pageData = $page; ?>
+        @foreach ($pageData['sections'] as $sectionId)
+            @continue(! ($pageData['enabled'][$sectionId] ?? true))
+            <?php
+                $section = $pageData['section_types'][$sectionId] ?? $sectionId;
+                $page = array_replace($pageData, $pageData['section_content'][$sectionId] ?? []);
+                if ($section === 'html') {
+                    $page['custom_html'] = app(\App\Services\CustomPageSanitizer::class)->sanitize((string) $page['custom_html']);
+                }
+            ?>
 
             @switch($section)
                 @case('hero')
@@ -242,6 +250,12 @@
                             <a wire:navigate href="{{ route('reviews.index', $business) }}" class="mt-5 inline-block font-bold underline" style="color: {{ $page['primary_color'] }}">View reviews</a>
                         @endif
                     </section>
+                    @break
+
+                @case('divider')
+                    <div class="mx-auto max-w-5xl px-6 py-6" data-custom-page-divider>
+                        <hr aria-hidden="true" class="border-t-2" style="border-color: {{ $page['primary_color'] }}">
+                    </div>
                     @break
 
                 @case('html')

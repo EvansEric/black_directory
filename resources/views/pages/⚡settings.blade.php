@@ -3,9 +3,13 @@
 use App\Services\AccountDeletionService;
 use App\Services\AuthActionRateLimiter;
 use App\Services\TwoFactorAuthentication;
+use Illuminate\Support\Collection;
 use Illuminate\Support\Facades\Auth;
+use Illuminate\Support\Facades\DB;
 use Illuminate\Support\Facades\Session;
 use Illuminate\Support\Facades\Storage;
+use Illuminate\Support\Str;
+use Illuminate\Validation\Rules\Password;
 use Livewire\Attributes\Layout;
 use Livewire\Attributes\Title;
 use Livewire\Component;
@@ -19,6 +23,12 @@ class extends Component
     use WithFileUploads;
 
     public $avatarUpload;
+    public string $name = '';
+    public string $currentPassword = '';
+    public string $newPassword = '';
+    public string $newPasswordConfirmation = '';
+    public string $sessionConfirmationPassword = '';
+    public bool $businessStatusEmailEnabled = true;
     public bool $twoFactorSetup = false;
     public string $twoFactorQrCode = '';
     public string $twoFactorSecret = '';
@@ -30,6 +40,104 @@ class extends Component
     public function mount(): void
     {
         abort_unless(Auth::check(), 403);
+
+        $user = Auth::user();
+        $this->name = $user->name;
+        $this->businessStatusEmailEnabled = (bool) $user->business_status_email_enabled;
+    }
+
+    public function updateAccount(): void
+    {
+        $user = Auth::user();
+        abort_unless($user, 403);
+
+        $passwordChanged = filled($this->newPassword);
+
+        $validated = $this->validate([
+            'name' => ['required', 'string', 'max:255'],
+            'currentPassword' => [$passwordChanged ? 'required' : 'nullable', 'current_password'],
+            'newPassword' => ['nullable', 'string', Password::defaults(), 'same:newPasswordConfirmation'],
+            'newPasswordConfirmation' => ['required_with:newPassword', 'string'],
+        ]);
+
+        $attributes = ['name' => $validated['name']];
+
+        if ($passwordChanged) {
+            $attributes['password'] = $validated['newPassword'];
+            $attributes['auth_session_version'] = $user->auth_session_version + 1;
+        }
+
+        $user->forceFill($attributes)->save();
+
+        if ($passwordChanged) {
+            Session::put('auth.session_version', $user->auth_session_version);
+        }
+
+        $this->reset(['currentPassword', 'newPassword', 'newPasswordConfirmation']);
+        $this->dispatch('account-updated');
+        session()->flash('status', 'Your account details were saved.');
+    }
+
+    public function saveEmailPreferences(): void
+    {
+        $user = Auth::user();
+        abort_unless($user, 403);
+        $this->validate(['businessStatusEmailEnabled' => ['required', 'boolean']]);
+
+        $user->forceFill([
+            'business_status_email_enabled' => $this->businessStatusEmailEnabled,
+        ])->save();
+
+        session()->flash('status', 'Your email preferences were saved.');
+    }
+
+    public function setBusinessStatusEmailEnabled(bool $enabled): void
+    {
+        $this->businessStatusEmailEnabled = $enabled;
+    }
+
+    /**
+     * @return Collection<int, object>
+     */
+    public function activeSessions(): Collection
+    {
+        $user = Auth::user();
+        abort_unless($user, 403);
+
+        if (config('session.driver') !== 'database') {
+            return collect();
+        }
+
+        return DB::table(config('session.table'))
+            ->where('user_id', $user->getKey())
+            ->orderByDesc('last_activity')
+            ->limit(10)
+            ->get();
+    }
+
+    public function logoutOtherSessions(): void
+    {
+        $user = Auth::user();
+        abort_unless($user, 403);
+
+        $this->validate([
+            'sessionConfirmationPassword' => ['required', 'current_password'],
+        ]);
+
+        $user->forceFill([
+            'auth_session_version' => $user->auth_session_version + 1,
+        ])->save();
+        Session::put('auth.session_version', $user->auth_session_version);
+
+        if (config('session.driver') === 'database') {
+            DB::table(config('session.table'))
+                ->where('user_id', $user->getKey())
+                ->where('id', '!=', Session::getId())
+                ->delete();
+        }
+
+        $this->reset('sessionConfirmationPassword');
+        session()->flash('status', 'You have been signed out of your other sessions.');
     }
 
     public function updatedAvatarUpload(): void
@@ -210,8 +318,59 @@ class extends Component
         <div class="mb-8">
             <p class="text-xs font-bold uppercase tracking-wider text-amber-700">User dashboard</p>
             <h1 class="mt-2 font-serif text-3xl font-bold text-slate-900">Account settings</h1>
-            <p class="mt-2 text-sm text-slate-600">Manage your profile image and account.</p>
+            <p class="mt-2 text-sm text-slate-600">Manage your account details, security, and preferences.</p>
         </div>
+
+        <section class="rounded-2xl border border-slate-200 bg-white p-6 shadow-sm">
+            <div class="mb-5">
+                <p class="text-xs font-bold uppercase tracking-wider text-amber-700">Account</p>
+                <h2 class="mt-2 text-lg font-bold text-slate-900">Personal details</h2>
+                <p class="mt-1 text-sm text-slate-500">Update your name or password. Your account email cannot be changed.</p>
+            </div>
+            <form wire:submit="updateAccount" class="grid gap-4 sm:grid-cols-2">
+                <div>
+                    <label for="account-name" class="block text-sm font-bold text-slate-800">Name</label>
+                    <input id="account-name" wire:model="name" type="text" autocomplete="name" required
+                        class="mt-2 w-full rounded-xl border border-slate-300 px-4 py-2.5 text-sm outline-none focus:border-amber-500 focus:ring-2 focus:ring-amber-500/20">
+                    @error('name') <p class="mt-1 text-xs font-semibold text-red-600">{{ $message }}</p> @enderror
+                </div>
+                <div>
+                    <p class="block text-sm font-bold text-slate-800">Email address</p>
+                    <div id="account-email" class="mt-2 w-full rounded-xl border border-slate-300 bg-slate-100 px-4 py-2.5 text-sm text-slate-700">
+                        {{ auth()->user()->email }}
+                    </div>
+                    @if (auth()->user()->hasVerifiedEmail())
+                        <p class="mt-1 text-xs text-emerald-700">Verified email address</p>
+                    @else
+                        <p class="mt-1 text-xs text-amber-700">Email not verified</p>
+                    @endif
+                    <p class="mt-1 text-xs text-slate-500">Email addresses are fixed and cannot be changed from settings.</p>
+                </div>
+                <div>
+                    <label for="account-new-password" class="block text-sm font-bold text-slate-800">New password <span class="font-normal text-slate-500">(optional)</span></label>
+                    <input id="account-new-password" wire:model="newPassword" type="password" autocomplete="new-password"
+                        class="mt-2 w-full rounded-xl border border-slate-300 px-4 py-2.5 text-sm outline-none focus:border-amber-500 focus:ring-2 focus:ring-amber-500/20">
+                    @error('newPassword') <p class="mt-1 text-xs font-semibold text-red-600">{{ $message }}</p> @enderror
+                </div>
+                <div>
+                    <label for="account-password-confirmation" class="block text-sm font-bold text-slate-800">Confirm new password</label>
+                    <input id="account-password-confirmation" wire:model="newPasswordConfirmation" type="password" autocomplete="new-password"
+                        class="mt-2 w-full rounded-xl border border-slate-300 px-4 py-2.5 text-sm outline-none focus:border-amber-500 focus:ring-2 focus:ring-amber-500/20">
+                    @error('newPasswordConfirmation') <p class="mt-1 text-xs font-semibold text-red-600">{{ $message }}</p> @enderror
+                </div>
+                <div class="sm:col-span-2">
+                    <label for="account-current-password" class="block text-sm font-bold text-slate-800">Current password <span class="font-normal text-slate-500">(required to change email or password)</span></label>
+                    <input id="account-current-password" wire:model="currentPassword" type="password" autocomplete="current-password"
+                        class="mt-2 w-full max-w-md rounded-xl border border-slate-300 px-4 py-2.5 text-sm outline-none focus:border-amber-500 focus:ring-2 focus:ring-amber-500/20">
+                    @error('currentPassword') <p class="mt-1 text-xs font-semibold text-red-600">{{ $message }}</p> @enderror
+                </div>
+                <div class="sm:col-span-2">
+                    <button type="submit" class="rounded-xl bg-amber-600 px-5 py-2.5 text-sm font-bold text-white transition hover:bg-amber-500">
+                        Save account details
+                    </button>
+                </div>
+            </form>
+        </section>
 
         <section class="rounded-2xl border border-slate-200 bg-white p-6 shadow-sm" data-avatar-control>
             <div class="flex flex-col gap-6 sm:flex-row sm:items-center">
@@ -257,6 +416,32 @@ class extends Component
                     <p wire:loading wire:target="avatarUpload" class="mt-2 text-sm text-slate-500">Uploading...</p>
                 </div>
             </div>
+        </section>
+
+        <section class="mt-8 rounded-2xl border border-slate-200 bg-white p-6 shadow-sm">
+            <p class="text-xs font-bold uppercase tracking-wider text-amber-700">Email preferences</p>
+            <h2 class="mt-2 text-lg font-bold text-slate-900">Business listing updates</h2>
+            <p class="mt-2 max-w-2xl text-sm text-slate-600">Choose whether we email you when a business listing you own is verified or its verification status changes.</p>
+            <form wire:submit="saveEmailPreferences" class="mt-5">
+                <label class="flex items-start gap-3 text-sm text-slate-700">
+                    <input @checked($businessStatusEmailEnabled) wire:change="setBusinessStatusEmailEnabled($event.target.checked)" type="checkbox" class="mt-0.5 rounded border-slate-300 text-amber-600 focus:ring-amber-500">
+                    <span>Send me business listing status emails</span>
+                </label>
+                @error('businessStatusEmailEnabled') <p class="mt-2 text-xs font-semibold text-red-600">{{ $message }}</p> @enderror
+                <button type="submit" class="mt-4 rounded-xl border border-slate-300 px-4 py-2 text-sm font-bold text-slate-700 transition hover:bg-slate-50">
+                    Save email preferences
+                </button>
+            </form>
+        </section>
+
+        <section class="mt-8 rounded-2xl border border-slate-200 bg-white p-6 shadow-sm">
+            <p class="text-xs font-bold uppercase tracking-wider text-amber-700">Appearance</p>
+            <h2 class="mt-2 text-lg font-bold text-slate-900">Theme</h2>
+            <p class="mt-2 text-sm text-slate-600">Your choice is saved in this browser.</p>
+            <button type="button" @click="$store.theme.toggle()" class="mt-4 rounded-xl border border-slate-300 px-4 py-2.5 text-sm font-bold text-slate-700 transition hover:border-amber-300 hover:bg-amber-50">
+                <i :class="$store.theme.dark ? 'fa-solid fa-sun' : 'fa-solid fa-moon'" class="mr-2"></i>
+                <span x-text="$store.theme.dark ? 'Switch to light mode' : 'Switch to dark mode'"></span>
+            </button>
         </section>
 
         <section class="mt-8 rounded-2xl border border-slate-200 bg-white p-6 shadow-sm" data-two-factor-settings>
@@ -358,6 +543,62 @@ class extends Component
             @endif
         </section>
 
+        <section class="mt-8 rounded-2xl border border-slate-200 bg-white p-6 shadow-sm">
+            <p class="text-xs font-bold uppercase tracking-wider text-amber-700">Security</p>
+            <h2 class="mt-2 text-lg font-bold text-slate-900">Active sessions</h2>
+            <p class="mt-2 text-sm text-slate-600">Review signed-in sessions and sign out other devices.</p>
+            @if (config('session.driver') === 'database')
+                <ul class="mt-4 divide-y divide-slate-100">
+                    @forelse ($this->activeSessions() as $activeSession)
+                        <li class="py-3 first:pt-0 last:pb-0">
+                            <div class="flex flex-wrap items-center justify-between gap-2">
+                                <span class="text-sm font-bold text-slate-800">
+                                    {{ $activeSession->id === session()->getId() ? 'This device' : 'Signed-in device' }}
+                                </span>
+                                <span class="text-xs text-slate-500">{{ date('M j, Y g:i A', $activeSession->last_activity) }}</span>
+                            </div>
+                            <p class="mt-1 text-xs text-slate-600">{{ $activeSession->ip_address ?: 'IP address unavailable' }}</p>
+                            <p class="mt-1 break-words text-xs text-slate-500">{{ Str::limit($activeSession->user_agent ?: 'Device information unavailable', 160) }}</p>
+                        </li>
+                    @empty
+                        <li class="py-3 text-sm text-slate-500">No session records are available.</li>
+                    @endforelse
+                </ul>
+            @else
+                <p class="mt-4 text-sm text-slate-500">Your session storage does not provide a list of active devices, but you can still sign out other sessions below.</p>
+            @endif
+            <div class="mt-5 border-t border-slate-100 pt-5">
+                <label for="session-confirmation-password" class="block text-sm font-bold text-slate-800">Current password</label>
+                <input id="session-confirmation-password" wire:model="sessionConfirmationPassword" type="password" autocomplete="current-password"
+                    class="mt-2 w-full max-w-md rounded-xl border border-slate-300 px-4 py-2.5 text-sm outline-none focus:border-amber-500 focus:ring-2 focus:ring-amber-500/20">
+                @error('sessionConfirmationPassword') <p class="mt-2 text-xs font-semibold text-red-600">{{ $message }}</p> @enderror
+                <button type="button" wire:click="logoutOtherSessions" class="mt-3 rounded-xl border border-slate-300 px-4 py-2.5 text-sm font-bold text-slate-700 transition hover:bg-slate-50">
+                    Sign out other sessions
+                </button>
+            </div>
+        </section>
+
+        <section class="mt-8 rounded-2xl border border-slate-200 bg-white p-6 shadow-sm">
+            <p class="text-xs font-bold uppercase tracking-wider text-amber-700">Privacy</p>
+            <h2 class="mt-2 text-lg font-bold text-slate-900">Your account data</h2>
+            <p class="mt-2 max-w-2xl text-sm text-slate-600">Download a copy of your account details, business listings, saved businesses, reviews, and claims.</p>
+            <p class="mt-3 max-w-2xl text-sm text-slate-600">Your account email, password, security settings, and saved businesses are private. Details you add to a verified business listing may be visible to directory visitors.</p>
+            <a href="{{ route('settings.export') }}" class="mt-4 inline-flex rounded-xl border border-slate-300 px-4 py-2.5 text-sm font-bold text-slate-700 transition hover:bg-slate-50">
+                <i class="fa-solid fa-download mr-2"></i> Download my data
+            </a>
+        </section>
+
+        @unless (auth()->user()->is_admin)
+            <section class="mt-8 rounded-2xl border border-slate-200 bg-white p-6 shadow-sm">
+                <p class="text-xs font-bold uppercase tracking-wider text-amber-700">Business</p>
+                <h2 class="mt-2 text-lg font-bold text-slate-900">Plan and billing</h2>
+                <p class="mt-2 text-sm text-slate-600">Review or change the plan for your business listing.</p>
+                <button type="button" x-data @click="$dispatch('open-subscription-modal')" class="mt-4 rounded-xl bg-slate-900 px-5 py-2.5 text-sm font-bold text-white transition hover:bg-slate-800">
+                    Manage plan and billing
+                </button>
+            </section>
+        @endunless
+
         <section class="mt-8 rounded-2xl border border-red-200 bg-white p-6 shadow-sm">
             <p class="text-xs font-bold uppercase tracking-wider text-red-600">Danger zone</p>
             <h2 class="mt-2 text-lg font-bold text-slate-900">Delete account</h2>
@@ -378,4 +619,7 @@ class extends Component
     </main>
 
     <x-footer />
+    @unless (auth()->user()->is_admin)
+        <livewire:subscription-modal />
+    @endunless
 </div>

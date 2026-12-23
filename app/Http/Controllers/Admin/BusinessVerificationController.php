@@ -4,6 +4,7 @@ namespace App\Http\Controllers\Admin;
 
 use App\Http\Controllers\Controller;
 use App\Models\Business;
+use App\Notifications\BusinessStatusChanged;
 use Illuminate\Http\RedirectResponse;
 use Illuminate\Http\Request;
 use Illuminate\Validation\Rule;
@@ -46,8 +47,13 @@ class BusinessVerificationController extends Controller
 
         $verified = (bool) $validated['is_verified'];
         abort_if($verified && ! $business->is_claimed, 422, 'Approve an ownership claim before verifying this listing.');
+        $statusChanged = $business->is_verified !== $verified;
         $business->is_verified = $verified;
         $business->save();
+
+        if ($statusChanged) {
+            $business->user?->notify(new BusinessStatusChanged($business));
+        }
 
         return redirect()->route('admin.businesses.index', ['status' => $verified ? 'pending' : 'verified'])
             ->with('status', $verified ? 'Business verified and visible in the directory.' : 'Verification removed. The business is no longer publicly visible.');

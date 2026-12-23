@@ -24,6 +24,7 @@ use Illuminate\Support\Str;
  * @property bool $is_admin
  * @property bool $is_super_admin
  * @property bool $is_active
+ * @property bool $business_status_email_enabled
  * @property int $auth_session_version
  * @property string|null $complimentary_plan_tier
  * @property string|null $pending_stripe_session_id
@@ -57,6 +58,7 @@ class User extends Authenticatable implements MustVerifyEmail
     protected $attributes = [
         'is_active' => true,
         'auth_session_version' => 0,
+        'business_status_email_enabled' => true,
     ];
 
     /**
@@ -70,6 +72,7 @@ class User extends Authenticatable implements MustVerifyEmail
             'email_verified_at' => 'datetime',
             'is_admin' => 'boolean',
             'is_active' => 'boolean',
+            'business_status_email_enabled' => 'boolean',
             'is_super_admin' => 'boolean',
             'auth_session_version' => 'integer',
             'checkout_business_id' => 'integer',

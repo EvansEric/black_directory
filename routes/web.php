@@ -1,5 +1,6 @@
 <?php
 
+use App\Http\Controllers\AccountDataExportController;
 use App\Http\Controllers\Admin\BusinessClaimController as AdminBusinessClaimController;
 use App\Http\Controllers\Admin\BusinessVerificationController;
 use App\Http\Controllers\Admin\ReviewVerificationController;
@@ -85,6 +86,7 @@ Route::middleware('auth')->group(function () {
         ->middleware(['throttle:10,1', 'recaptcha:review_publish'])->name('reviews.store');
     Route::livewire('/profile', 'pages::profile')->name('profile');
     Route::livewire('/settings', 'pages::settings')->name('settings');
+    Route::get('/settings/export', AccountDataExportController::class)->name('settings.export');
     Route::get('/places/autocomplete', [PlacesAutocompleteController::class, 'index'])
         ->middleware('throttle:60,1')->name('places.autocomplete');
     Route::get('/places/{place}', [PlacesAutocompleteController::class, 'show'])

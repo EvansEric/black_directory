@@ -31,6 +31,7 @@ new class extends Component
     #[On('business-updated')]
     #[On('plan-updated')]
     #[On('avatar-updated')]
+    #[On('account-updated')]
     public function refreshPlan(): void
     {
         // Listening re-renders the component so the Current plan row stays current.

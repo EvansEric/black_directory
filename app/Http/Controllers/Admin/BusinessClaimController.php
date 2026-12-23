@@ -6,6 +6,7 @@ use App\Http\Controllers\Controller;
 use App\Models\Business;
 use App\Models\BusinessClaim;
 use App\Models\User;
+use App\Notifications\BusinessStatusChanged;
 use App\Services\SubscriptionGating;
 use Illuminate\Http\RedirectResponse;
 use Illuminate\Http\Request;
@@ -56,6 +57,11 @@ class BusinessClaimController extends Controller
 
             $claim->update(['status' => $data['decision'] === 'approve' ? 'approved' : 'rejected']);
         });
+
+        if ($data['decision'] === 'approve') {
+            $business = Business::query()->with('user')->findOrFail($claim->business_id);
+            $business->user?->notify(new BusinessStatusChanged($business));
+        }
 
         return redirect()->route('admin.business-claims.index')->with('status', 'Claim decision saved.');
     }

@@ -42,7 +42,7 @@ new class extends Component
     x-on:open-auth-modal.window="if (open) { open = false; $wire.close() }"
     x-show="open"
     x-transition.opacity
-    class="fixed inset-0 z-50 flex items-center justify-center overflow-y-auto bg-slate-900/60 p-4 backdrop-blur-sm"
+    class="fixed inset-0 z-50 flex items-start justify-center overflow-y-auto bg-slate-900/60 p-4 backdrop-blur-sm md:items-center"
     style="display: none;"
     @keydown.escape.window="open = false; $wire.close()"
 >
@@ -54,7 +54,7 @@ new class extends Component
             aria-label="{{ $business->name }} details"
             data-business-analytics="{{ route('businesses.engagement', $business) }}"
             data-business-website="{{ $business->websiteLink() === $business->website ? $business->website : '' }}"
-            class="relative w-full max-w-3xl overflow-hidden rounded-3xl bg-white shadow-2xl"
+            class="relative flex h-[calc(100dvh-2rem)] w-full max-w-6xl flex-col overflow-hidden rounded-3xl bg-white shadow-2xl"
         >
             <button
                 type="button"
@@ -65,8 +65,8 @@ new class extends Component
                 <i class="fa-solid fa-xmark"></i>
             </button>
 
-            <div class="grid grid-cols-1 md:grid-cols-2">
-                <div class="flex flex-col gap-4 p-6 sm:p-8">
+            <div class="grid min-h-0 flex-1 grid-cols-1 overflow-y-auto lg:grid-cols-[3fr_2fr]">
+                <div class="flex min-w-0 flex-col gap-4 p-6 sm:p-8">
                     @if ($foodPhotos = $business->availableFoodPhotos())
                         <div class="grid grid-cols-2 gap-2" data-food-photo-gallery>
                             @foreach ($foodPhotos as $index => $photo)
@@ -190,11 +190,11 @@ new class extends Component
                     </div>
                 </div>
 
-                <div class="min-h-72 bg-slate-100 md:min-h-full">
+                <div class="h-72 bg-slate-100 lg:sticky lg:top-0 lg:h-[calc(100dvh-2rem)] lg:min-h-0">
                     <iframe
                         title="Map showing {{ $business->name }}"
                         src="{{ $this->mapUrl(app(GoogleMapsEmbed::class)) }}"
-                        class="h-full min-h-72 w-full border-0"
+                        class="h-full w-full border-0"
                         loading="lazy"
                         allowfullscreen
                         referrerpolicy="no-referrer-when-downgrade"

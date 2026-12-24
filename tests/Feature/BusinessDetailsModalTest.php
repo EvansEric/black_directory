@@ -35,6 +35,18 @@ it('shows business info and a map pin when a listing is opened', function () {
         ->assertSee('Open in Google Maps');
 });
 
+it('keeps the full details modal reachable on short screens', function () {
+    $business = makeBusiness();
+
+    Livewire::test('business-details-modal')
+        ->call('open', $business->id)
+        ->assertSeeHtml('h-[calc(100dvh-2rem)]')
+        ->assertSeeHtml('flex-col overflow-hidden')
+        ->assertSeeHtml('max-w-6xl')
+        ->assertSeeHtml('min-h-0 flex-1 grid-cols-1 overflow-y-auto lg:grid-cols-[3fr_2fr]')
+        ->assertSeeHtml('h-72 bg-slate-100');
+});
+
 it('shows suite or apartment details in listings and map links', function () {
     $business = makeBusiness(['address_unit' => 'Suite 200']);
 

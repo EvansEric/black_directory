@@ -53,11 +53,16 @@ it('does not present legacy ratings as verified customer ratings', function () {
 
     Livewire::test('business-list')
         ->assertDontSee('Not yet rated')
-        ->assertDontSee('5.0 (99)');
+        ->assertDontSee('5.0 (99)')
+        ->assertSeeHtml('data-review-stars="5"')
+        ->assertSeeHtml('data-filled-stars="0"')
+        ->assertSee('No verified reviews');
     Livewire::test('business-details-modal')
         ->call('open', $business->id)
         ->assertDontSee('Not yet rated')
-        ->assertDontSee('(99 reviews)');
+        ->assertDontSee('(99 reviews)')
+        ->assertSeeHtml('data-review-stars="5"')
+        ->assertSeeHtml('data-filled-stars="0"');
 });
 
 it('keeps existing verified reviews publicly readable', function () {
@@ -118,6 +123,8 @@ it('verifies evidence privately then publishes exactly one review per approved t
     $this->actingAs($customer)->post(route('reviews.verify', $business), [
         'transaction_reference' => 'ORDER-123',
         'evidence' => $file,
+        'rating' => 4,
+        'comment' => 'Great service and a friendly, knowledgeable team.',
     ])->assertRedirect(route('reviews.create', $business));
 
     $verification = ReviewVerification::query()->sole();
@@ -151,35 +158,40 @@ it('verifies evidence privately then publishes exactly one review per approved t
         ->assertRedirect(route('admin.review-verifications.index'));
 
     $verification->refresh();
-    expect($verification->status)->toBe('approved')
+    expect($verification->status)->toBe('consumed')
         ->and($verification->evidence)->toBeNull()
         ->and($verification->evidence_type)->toBeNull()
         ->and($verification->transaction_reference)->toBeNull()
         ->and($verification->decided_by)->toBe($admin->id)
         ->and($verification->decided_at)->not->toBeNull();
+    $this->assertDatabaseHas('business_reviews', [
+        'business_id' => $business->id,
+        'user_id' => $customer->id,
+        'review_verification_id' => $verification->id,
+        'rating' => 4,
+        'comment' => 'Great service and a friendly, knowledgeable team.',
+    ]);
     $this->get(route('admin.review-verifications.evidence', $verification))->assertNotFound();
     $this->post(route('admin.review-verifications.decide', $verification), ['decision' => 'rejected'])
         ->assertStatus(409);
 
     $this->actingAs($customer)->get(route('reviews.create', $business))
-        ->assertOk()->assertSee('Approved')->assertSee('Publish review');
-    $payload = ['verification_id' => $verification->id, 'rating' => 4, 'comment' => 'Great service.'];
-    $this->post(route('reviews.store', $business), $payload)
-        ->assertRedirect(route('reviews.create', $business));
-    expect($verification->fresh()->status)->toBe('consumed');
-    $this->assertDatabaseHas('business_reviews', [
-        'business_id' => $business->id, 'user_id' => $customer->id,
-        'review_verification_id' => $verification->id, 'rating' => 4, 'comment' => 'Great service.',
-    ]);
+        ->assertOk()
+        ->assertSee('Consumed')
+        ->assertDontSee('Publish review');
     $this->get(route('reviews.create', $business))->assertSee('Review published: 4/5');
-    $this->get(route('reviews.index', $business))->assertSee('Great service.');
-    $this->get(route('businesses.show', $business))->assertSee('4.0 out of 5 (1 verified reviews)');
-    Livewire::test('business-list')->assertSee('4.0 (1)');
+    $this->get(route('reviews.index', $business))->assertSee('Great service and a friendly, knowledgeable team.');
+    $this->get(route('businesses.show', $business))
+        ->assertSee('4.0 out of 5 (1 verified review)', false)
+        ->assertSee('data-review-stars="5"', false);
+    Livewire::test('business-list')
+        ->assertSee('4.0 (1)')
+        ->assertSeeHtml('data-review-stars="5"');
 
-    $this->post(route('reviews.store', $business), $payload)->assertSessionHasErrors('verification_id');
     $this->assertDatabaseCount('business_reviews', 1);
     $this->post(route('reviews.verify', $business), [
         'transaction_reference' => ' order-123 ', 'evidence' => UploadedFile::fake()->image('receipt.png'),
+        'rating' => 4, 'comment' => 'Great service and a friendly, knowledgeable team.',
     ])->assertSessionHasErrors('transaction_reference');
 });
 
@@ -190,6 +202,7 @@ it('allows rejected evidence to be resubmitted and deletes its sensitive fields'
 
     $this->actingAs($customer)->post(route('reviews.verify', $business), [
         'transaction_reference' => 'RETRY-1', 'evidence' => UploadedFile::fake()->image('receipt.png'),
+        'rating' => 5, 'comment' => 'Excellent help and a smooth, professional experience.',
     ])->assertSessionHasNoErrors();
     $verification = ReviewVerification::query()->sole();
 
@@ -206,6 +219,7 @@ it('allows rejected evidence to be resubmitted and deletes its sensitive fields'
         ->assertSee('Rejected')->assertDontSee('Publish review');
     $this->post(route('reviews.verify', $business), [
         'transaction_reference' => 'RETRY-1', 'evidence' => UploadedFile::fake()->image('receipt.png'),
+        'rating' => 5, 'comment' => 'Excellent help and a smooth, professional experience.',
     ])->assertSessionHasNoErrors();
     $this->assertDatabaseCount('review_verifications', 2);
 });
@@ -303,8 +317,24 @@ it('validates evidence type, size, and reference before saving', function () {
     ] as $case) {
         $this->post(route('reviews.verify', $business), [
             'transaction_reference' => $case['transaction_reference'], 'evidence' => $case['evidence'],
+            'rating' => 5, 'comment' => 'Excellent help and a smooth, professional experience.',
         ])->assertSessionHasErrors($case['error']);
     }
+    $this->assertDatabaseCount('review_verifications', 0);
+});
+
+it('requires a valid rating and a substantive review when submitting evidence', function () {
+    $business = reviewBusiness();
+    $customer = User::factory()->create();
+    $this->actingAs($customer);
+
+    $this->post(route('reviews.verify', $business), [
+        'transaction_reference' => 'QUALITY-1',
+        'evidence' => UploadedFile::fake()->image('receipt.png'),
+        'rating' => 0,
+        'comment' => 'Too short',
+    ])->assertSessionHasErrors(['rating', 'comment']);
+
     $this->assertDatabaseCount('review_verifications', 0);
 });
 

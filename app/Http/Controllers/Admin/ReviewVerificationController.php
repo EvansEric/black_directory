@@ -47,19 +47,39 @@ class ReviewVerificationController extends Controller
             $this->authorizeDecision($request, $verification);
             abort_unless($verification->status === 'pending', 409, 'This request has already been decided.');
 
+            $wasApproved = $data['decision'] === 'approved';
             $verification->update([
                 'status' => $data['decision'],
-                'transaction_hash' => $data['decision'] === 'rejected' ? null : $verification->transaction_hash,
+                'transaction_hash' => $wasApproved ? $verification->transaction_hash : null,
                 'transaction_reference' => null,
                 'evidence' => null,
                 'evidence_type' => null,
                 'decided_by' => $request->user()->id,
                 'decided_at' => now(),
             ]);
+
+            if ($wasApproved && $verification->draft_rating !== null && $verification->draft_comment !== null) {
+                $verification->business->reviews()->create([
+                    'user_id' => $verification->user_id,
+                    'review_verification_id' => $verification->id,
+                    'rating' => $verification->draft_rating,
+                    'comment' => $verification->draft_comment,
+                ]);
+                $verification->update([
+                    'status' => 'consumed',
+                    'draft_rating' => null,
+                    'draft_comment' => null,
+                ]);
+            }
         });
 
         return redirect()->route('admin.review-verifications.index')
-            ->with('status', 'Verification decision saved and evidence deleted.');
+            ->with(
+                'status',
+                $data['decision'] === 'approved'
+                    ? 'Purchase approved and the verified review published.'
+                    : 'Verification rejected and evidence deleted.',
+            );
     }
 
     private function authorizeDecision(Request $request, ReviewVerification $verification): void

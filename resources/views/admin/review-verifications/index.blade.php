@@ -10,7 +10,7 @@
             <a wire:navigate href="{{ route('admin.dashboard', ['section' => 'user-management']) }}" class="rounded-lg border border-slate-200 bg-white px-3 py-2 text-xs font-semibold text-slate-700">Users</a>
         </nav>
         <h1 class="mt-4 font-serif text-3xl font-bold text-slate-900">Review Verification</h1>
-        <p class="mt-2 text-sm text-slate-600">Check that the receipt or booking confirmation identifies the business and matches the reference. Your own requests and requests for businesses you own must be handled by another admin. Evidence is deleted after a decision.</p>
+        <p class="mt-2 text-sm text-slate-600">Check that the receipt or booking confirmation identifies the business and matches the reference. Your own requests and requests for businesses you own must be handled by another admin. Evidence is deleted after a decision. Approving evidence publishes the customer's submitted rating and review automatically.</p>
         @if (session('status'))
             <x-toastr-message :message="session('status')" />
         @endif

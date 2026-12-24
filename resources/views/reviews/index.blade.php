@@ -8,7 +8,11 @@
         <div class="mt-6 space-y-4">
             @forelse ($reviews as $review)
                 <article class="rounded-2xl border border-slate-200 bg-white p-6">
-                    <p class="font-bold text-slate-900">{{ $review->user->name }} &middot; {{ $review->rating }}/5</p>
+                    <p class="font-bold text-slate-900">{{ $review->user->name }}</p>
+                    <div class="mt-2 flex items-center gap-2">
+                        <x-review-stars :rating="$review->rating" :count="1" size="text-xs" />
+                        <span class="text-xs font-bold text-slate-700">{{ $review->rating }}/5</span>
+                    </div>
                     <p class="mt-1 text-xs text-slate-500">{{ $review->created_at->format('M j, Y') }} &middot; Verified customer</p>
                     @if ($review->comment)
                         <p class="mt-3 whitespace-pre-line text-sm text-slate-600">{{ $review->comment }}</p>

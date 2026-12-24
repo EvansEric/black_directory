@@ -20,7 +20,7 @@ class BusinessCardController extends Controller
     ): View {
         abort_unless($business->is_verified && $business->canAccessVCard(), 404);
 
-        $business->load('user');
+        $business->load('user')->loadCount('reviews')->loadAvg('reviews', 'rating');
         $analytics->record($business, 'profile_views', $request);
 
         return view('businesses.card', [

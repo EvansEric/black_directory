@@ -43,6 +43,20 @@
                         <label for="evidence" class="block text-sm font-semibold text-slate-700">Evidence file</label>
                         <input id="evidence" name="evidence" type="file" accept=".pdf,.jpg,.jpeg,.png" required class="mt-1 w-full text-sm text-slate-700">
                     </div>
+                    <div>
+                        <label for="rating" class="block text-sm font-semibold text-slate-700">Rating</label>
+                        <select id="rating" name="rating" required class="mt-1 rounded-xl border border-slate-300 px-3 py-2 text-sm">
+                            <option value="">Choose a rating</option>
+                            @foreach (range(1, 5) as $rating)
+                                <option value="{{ $rating }}" @selected((int) old('rating') === $rating)>{{ $rating }} / 5</option>
+                            @endforeach
+                        </select>
+                    </div>
+                    <div>
+                        <label for="comment" class="block text-sm font-semibold text-slate-700">Review</label>
+                        <textarea id="comment" name="comment" required minlength="20" maxlength="2000" rows="4" class="mt-1 w-full rounded-xl border border-slate-300 px-3 py-2 text-sm">{{ old('comment') }}</textarea>
+                        <p class="mt-1 text-xs text-slate-500">Minimum 20 characters. Tell customers what you purchased and describe your experience.</p>
+                    </div>
                     <button class="rounded-xl bg-amber-600 px-4 py-2 text-sm font-bold text-white">Submit for verification</button>
                 </form>
             </section>
@@ -57,6 +71,7 @@
                         @elseif ($verification->status === 'rejected')
                             <p class="mt-2 text-sm text-slate-600">We could not verify this evidence. You may submit another request.</p>
                         @elseif ($verification->status === 'approved')
+                            <p class="mt-2 text-sm font-semibold text-emerald-700">Your purchase was approved. Choose a rating below to publish your verified review.</p>
                             <form method="POST" action="{{ route('reviews.store', $business) }}" class="mt-4 space-y-4" data-recaptcha-action="review_publish">
                                 @csrf
                                 <x-recaptcha-field action="review_publish" />

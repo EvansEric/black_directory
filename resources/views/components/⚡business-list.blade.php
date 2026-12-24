@@ -694,12 +694,14 @@ new class extends Component
                                         {{ $business->name }}
                                     @endif
                                 </h3>
-                                @if ($business->reviews_count > 0)
-                                    <div class="flex items-center space-x-1 bg-amber-50 text-amber-800 px-2 py-0.5 rounded-md text-xs font-bold shrink-0">
-                                        <i class="fa-solid fa-star text-amber-500 text-[10px]"></i>
+                                <div class="flex items-center space-x-1 bg-amber-50 text-amber-800 px-2 py-0.5 rounded-md text-xs font-bold shrink-0">
+                                    <x-review-stars :rating="$business->reviews_avg_rating" :count="$business->reviews_count" />
+                                    @if ($business->reviews_count > 0)
                                         <span>{{ number_format($business->reviews_avg_rating, 1) }} ({{ $business->reviews_count }})</span>
-                                    </div>
-                                @endif
+                                    @else
+                                        <span class="sr-only">No verified reviews</span>
+                                    @endif
+                                </div>
                             </div>
 
                             @if ($business->distance_miles !== null)

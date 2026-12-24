@@ -84,12 +84,14 @@ new class extends Component
                         <span class="mb-2 inline-flex rounded-lg bg-slate-900 px-2.5 py-1 text-[11px] font-semibold text-amber-400">{{ $business->category }}</span>
                         <h3 class="font-serif text-2xl font-bold text-slate-900">{{ $business->name }}</h3>
                         @php $reviewCount = $business->reviews()->count(); @endphp
-                        @if ($reviewCount > 0)
-                            <div class="mt-1 flex items-center gap-1 text-xs font-bold text-amber-800">
-                                <i class="fa-solid fa-star text-[10px] text-amber-500"></i>
-                                <span>{{ number_format($business->reviews()->avg('rating'), 1) }} ({{ $reviewCount }} verified reviews)</span>
-                            </div>
-                        @endif
+                        <div class="mt-1 flex items-center gap-1 text-xs font-bold text-amber-800">
+                            <x-review-stars :rating="$reviewCount > 0 ? $business->reviews()->avg('rating') : null" :count="$reviewCount" />
+                            @if ($reviewCount > 0)
+                                <span>{{ number_format($business->reviews()->avg('rating'), 1) }} ({{ $reviewCount }} verified {{ $reviewCount === 1 ? 'review' : 'reviews' }})</span>
+                            @else
+                                <span>No verified reviews</span>
+                            @endif
+                        </div>
                     </div>
 
                     @if ($business->description)

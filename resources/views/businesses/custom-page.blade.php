@@ -239,12 +239,17 @@
 
                 @case('reviews')
                     <section class="mx-auto max-w-4xl px-6 py-20 text-center">
-                        <i class="fa-solid fa-star text-3xl text-amber-500"></i>
                         @if ($business->reviews_count > 0)
-                            <p class="mt-3 text-2xl font-bold">{{ number_format($business->reviews_avg_rating, 1) }} out of 5</p>
+                            <div class="mt-3 flex justify-center">
+                                <x-review-stars :rating="$business->reviews_avg_rating" :count="$business->reviews_count" size="text-base" />
+                            </div>
+                            <p class="mt-2 text-2xl font-bold">{{ number_format($business->reviews_avg_rating, 1) }} out of 5</p>
                             <p class="mt-1 opacity-60">{{ $business->reviews_count }} verified reviews</p>
                             <a wire:navigate href="{{ route('reviews.index', $business) }}" class="mt-5 inline-block font-bold underline" style="color: {{ $page['primary_color'] }}">Read customer reviews</a>
                         @else
+                            <div class="flex justify-center">
+                                <x-review-stars :rating="null" :count="0" size="text-base" />
+                            </div>
                             <p class="mt-3 text-2xl font-bold">Reviews coming soon</p>
                             <p class="mt-1 opacity-60">Be the first to share your experience.</p>
                             <a wire:navigate href="{{ route('reviews.index', $business) }}" class="mt-5 inline-block font-bold underline" style="color: {{ $page['primary_color'] }}">View reviews</a>

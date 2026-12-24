@@ -21,6 +21,16 @@
 
                 <h1 class="relative mt-9 font-serif text-4xl font-bold text-white sm:text-5xl">{{ $business->name }}</h1>
                 <p class="relative mt-3 text-lg font-medium text-white/75">{{ $business->category }}</p>
+                <div class="relative mt-4 flex flex-col items-center gap-2">
+                    <x-review-stars :rating="$business->reviews_count > 0 ? $business->reviews_avg_rating : null" :count="$business->reviews_count" size="text-base" />
+                    <p class="text-sm font-bold text-white/90">
+                        @if ($business->reviews_count > 0)
+                            {{ number_format($business->reviews_avg_rating, 1) }} out of 5 ({{ $business->reviews_count }} verified {{ $business->reviews_count === 1 ? 'review' : 'reviews' }})
+                        @else
+                            No verified reviews
+                        @endif
+                    </p>
+                </div>
             </section>
 
             <div class="relative z-10 -mt-12 flex items-start justify-center gap-7 px-6">

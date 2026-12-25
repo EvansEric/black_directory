@@ -75,6 +75,24 @@ class extends Component
         return User::where('is_admin', false)->count();
     }
 
+    public function getActiveUsersCount(): ?int
+    {
+        if (config('session.driver') !== 'database') {
+            return null;
+        }
+
+        $now = now();
+        $minutes = min(5, (int) config('session.lifetime'));
+
+        return DB::connection(config('session.connection'))
+            ->table(config('session.table'))
+            ->whereNotNull('user_id')
+            ->whereBetween('last_activity', [$now->copy()->subMinutes($minutes)->timestamp, $now->timestamp])
+            ->whereIn('user_id', User::query()->where('is_active', true)->select('id'))
+            ->distinct()
+            ->count('user_id');
+    }
+
     /** @return array{total: int, unclaimed: int, claimed: int, pending: int, verified: int} */
     public function getListingFunnel(): array
     {
@@ -735,6 +753,17 @@ class extends Component
                     @if (session('status'))
                         <x-toastr-message :message="session('status')" />
                     @endif
+
+                    @php $activeUsersCount = $this->getActiveUsersCount(); @endphp
+                    <section class="mb-6 rounded-2xl border border-slate-200 bg-white p-6" aria-label="Currently active users">
+                        <h2 class="text-xs font-semibold uppercase tracking-wide text-slate-500">Logged-in users active in the last 5 minutes</h2>
+                        @if ($activeUsersCount !== null)
+                            <p class="mt-2 text-3xl font-bold text-slate-900" data-active-users-count>{{ $activeUsersCount }}</p>
+                            <p class="mt-2 text-xs text-slate-500">Unique signed-in users, including administrators. Multiple sessions count once. Updates when this page refreshes.</p>
+                        @else
+                            <p class="mt-2 text-sm text-amber-700" role="status">Active user counts require database-backed sessions (SESSION_DRIVER=database).</p>
+                        @endif
+                    </section>
 
                     <div class="mb-6">
                         <button

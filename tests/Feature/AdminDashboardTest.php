@@ -2,7 +2,50 @@
 
 use App\Models\Business;
 use App\Models\User;
+use Illuminate\Support\Facades\DB;
 use Livewire\Livewire;
+
+it('counts unique signed-in users active within five minutes in user management', function () {
+    config(['session.driver' => 'database', 'session.lifetime' => 30]);
+    $this->freezeTime();
+    $admin = User::factory()->create(['is_admin' => true]);
+    $user = User::factory()->create();
+    $stale = User::factory()->create();
+    $inactive = User::factory()->create(['is_active' => false]);
+    $future = User::factory()->create();
+
+    foreach ([
+        ['admin-session', $admin->id, now()->timestamp],
+        ['user-session', $user->id, now()->subMinutes(5)->timestamp],
+        ['duplicate-session', $user->id, now()->subMinute()->timestamp],
+        ['stale-session', $stale->id, now()->subMinutes(5)->subSecond()->timestamp],
+        ['inactive-session', $inactive->id, now()->timestamp],
+        ['guest-session', null, now()->timestamp],
+        ['future-session', $future->id, now()->addMinute()->timestamp],
+    ] as [$id, $userId, $lastActivity]) {
+        DB::connection(config('session.connection'))->table(config('session.table'))->insert([
+            'id' => $id,
+            'user_id' => $userId,
+            'payload' => base64_encode(serialize([])),
+            'last_activity' => $lastActivity,
+        ]);
+    }
+
+    Livewire::actingAs($admin)->test('pages::admin-dashboard')
+        ->call('setSection', 'user-management')
+        ->assertSee('Logged-in users active in the last 5 minutes')
+        ->assertSeeHtml('data-active-users-count>2</p>');
+});
+
+it('shows an explicit unavailable message for non-database sessions', function () {
+    config(['session.driver' => 'array']);
+    $admin = User::factory()->create(['is_admin' => true]);
+
+    Livewire::actingAs($admin)->test('pages::admin-dashboard')
+        ->call('setSection', 'user-management')
+        ->assertSee('Active user counts require database-backed sessions')
+        ->assertDontSeeHtml('data-active-users-count');
+});
 
 it('loads the admin dashboard for admins', function () {
     $admin = User::factory()->create(['is_admin' => true]);

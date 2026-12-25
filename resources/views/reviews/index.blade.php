@@ -1,8 +1,9 @@
-@component('layouts.app', ['title' => 'Verified reviews | Noir Directory'])
+@component('layouts.app', ['title' => 'Customer reviews | Noir Directory'])
     <livewire:navigation />
     <main class="mx-auto w-full max-w-3xl grow px-4 py-10 sm:px-6">
         <a wire:navigate href="{{ route('home') }}" class="text-sm font-semibold text-amber-700 hover:underline">&larr; Directory</a>
-        <h1 class="mt-4 font-serif text-3xl font-bold text-slate-900">Verified reviews for {{ $business->name }}</h1>
+        <h1 class="mt-4 font-serif text-3xl font-bold text-slate-900">Customer reviews for {{ $business->name }}</h1>
+        <p class="mt-2 text-sm text-slate-600">Ratings include receipt-checked reviews. Scanning receipt text does not establish that a purchase was genuine.</p>
         <a wire:navigate href="{{ route('businesses.show', $business) }}" class="mt-3 inline-block text-sm font-semibold text-amber-700 hover:underline">View business profile</a>
         <x-review-action :business="$business" />
         <div class="mt-6 space-y-4">
@@ -13,13 +14,13 @@
                         <x-review-stars :rating="$review->rating" :count="1" size="text-xs" />
                         <span class="text-xs font-bold text-slate-700">{{ $review->rating }}/5</span>
                     </div>
-                    <p class="mt-1 text-xs text-slate-500">{{ $review->created_at->format('M j, Y') }} &middot; Verified customer</p>
+                    <p class="mt-1 text-xs text-slate-500">{{ $review->created_at->format('M j, Y') }} &middot; {{ $review->verification->verification_method === 'receipt_scan' ? 'Receipt-checked' : 'Admin-verified' }}</p>
                     @if ($review->comment)
                         <p class="mt-3 whitespace-pre-line text-sm text-slate-600">{{ $review->comment }}</p>
                     @endif
                 </article>
             @empty
-                <p class="text-sm text-slate-600">No verified reviews yet.</p>
+                <p class="text-sm text-slate-600">No reviews yet.</p>
             @endforelse
         </div>
         <div class="mt-6">{{ $reviews->links() }}</div>

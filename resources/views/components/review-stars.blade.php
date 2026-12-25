@@ -16,7 +16,7 @@
 <span
     class="inline-flex items-center gap-0.5"
     role="img"
-    aria-label="{{ $count > 0 ? number_format($rating, 1).' out of 5 from '.$count.' verified '.($count === 1 ? 'review' : 'reviews') : 'No verified reviews' }}"
+    aria-label="{{ $count > 0 ? number_format($rating, 1).' out of 5 from '.$count.' '.($count === 1 ? 'review' : 'reviews').', may include receipt-checked reviews' : 'No reviews' }}"
     data-review-stars="5"
     data-filled-stars="{{ $count > 0 ? $roundedFullStars + ($halfStar ? 1 : 0) : 0 }}"
 >

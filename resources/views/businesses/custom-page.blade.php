@@ -244,7 +244,7 @@
                                 <x-review-stars :rating="$business->reviews_avg_rating" :count="$business->reviews_count" size="text-base" />
                             </div>
                             <p class="mt-2 text-2xl font-bold">{{ number_format($business->reviews_avg_rating, 1) }} out of 5</p>
-                            <p class="mt-1 opacity-60">{{ $business->reviews_count }} verified reviews</p>
+                            <p class="mt-1 opacity-60">{{ $business->reviews_count }} reviews &middot; may include receipt-checked reviews</p>
                             <a wire:navigate href="{{ route('reviews.index', $business) }}" class="mt-5 inline-block font-bold underline" style="color: {{ $page['primary_color'] }}">Read customer reviews</a>
                         @else
                             <div class="flex justify-center">

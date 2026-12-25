@@ -4,6 +4,7 @@ use App\Models\Business;
 use App\Models\BusinessReview;
 use App\Models\ReviewVerification;
 use App\Models\User;
+use App\Services\ReceiptScanner;
 use Illuminate\Http\UploadedFile;
 use Illuminate\Support\Facades\DB;
 use Livewire\Livewire;
@@ -56,7 +57,7 @@ it('does not present legacy ratings as verified customer ratings', function () {
         ->assertDontSee('5.0 (99)')
         ->assertSeeHtml('data-review-stars="5"')
         ->assertSeeHtml('data-filled-stars="0"')
-        ->assertSee('No verified reviews');
+        ->assertSee('No reviews');
     Livewire::test('business-details-modal')
         ->call('open', $business->id)
         ->assertDontSee('Not yet rated')
@@ -90,7 +91,7 @@ it('keeps existing verified reviews publicly readable', function () {
         ->assertDontSee('<script>unsafe</script>', false);
     Livewire::test('business-details-modal')
         ->call('open', $business->id)
-        ->assertSee('See all verified reviews');
+        ->assertSee('See all reviews');
 });
 
 it('requires authentication for customer routes and admin access for moderation', function () {
@@ -113,6 +114,60 @@ it('requires authentication for customer routes and admin access for moderation'
     }
 });
 
+it('publishes a receipt-checked review immediately without retaining the receipt', function () {
+    $business = reviewBusiness();
+    $customer = User::factory()->create();
+    $this->mock(ReceiptScanner::class)->shouldReceive('matches')
+        ->once()->withArgs(fn ($file, $name, $reference) => $name === $business->name && $reference === 'SALE-123')
+        ->andReturnTrue();
+
+    $this->actingAs($customer)->post(route('reviews.verify', $business), [
+        'transaction_reference' => 'SALE-123',
+        'evidence' => UploadedFile::fake()->image('receipt.png'),
+        'rating' => 4,
+        'comment' => 'Friendly service and a good experience.',
+    ])->assertSessionHasNoErrors();
+
+    $verification = ReviewVerification::query()->sole();
+    expect($verification->status)->toBe('consumed')
+        ->and($verification->verification_method)->toBe('receipt_scan')
+        ->and($verification->evidence)->toBeNull()
+        ->and($verification->transaction_reference)->toBeNull();
+    $this->assertDatabaseHas('business_reviews', [
+        'business_id' => $business->id,
+        'review_verification_id' => $verification->id,
+        'rating' => 4,
+    ]);
+    $this->get(route('reviews.index', $business))->assertSee('Receipt-checked')
+        ->assertSee('does not establish that a purchase was genuine');
+    $this->get(route('businesses.show', $business))->assertSee('4.0 out of 5 (1 review)')
+        ->assertSee('receipt-checked reviews');
+    Livewire::test('business-list')->assertSee('4.0 (1)')->assertSee('receipt-checked reviews');
+
+    $this->post(route('reviews.verify', $business), [
+        'transaction_reference' => 'sale 123',
+        'evidence' => UploadedFile::fake()->image('receipt.png'),
+        'rating' => 5,
+        'comment' => 'Another review for the same purchase.',
+    ])->assertSessionHasErrors('transaction_reference');
+    $this->assertDatabaseCount('business_reviews', 1);
+});
+
+it('does not publish reviews when the receipt scan fails', function () {
+    $business = reviewBusiness();
+    $this->mock(ReceiptScanner::class)->shouldReceive('matches')->once()->andReturnFalse();
+
+    $this->actingAs(User::factory()->create())->post(route('reviews.verify', $business), [
+        'transaction_reference' => 'SALE-456',
+        'evidence' => UploadedFile::fake()->image('receipt.png'),
+        'rating' => 3,
+        'comment' => 'The service was okay overall.',
+    ])->assertSessionHasErrors('evidence');
+
+    $this->assertDatabaseCount('review_verifications', 0);
+    $this->assertDatabaseCount('business_reviews', 0);
+});
+
 it('verifies evidence privately then publishes exactly one review per approved transaction', function () {
     $business = reviewBusiness();
     $customer = User::factory()->create();
@@ -120,14 +175,17 @@ it('verifies evidence privately then publishes exactly one review per approved t
     $file = UploadedFile::fake()->image('receipt.png', 10, 10);
     $contents = $file->getContent();
 
-    $this->actingAs($customer)->post(route('reviews.verify', $business), [
+    $verification = ReviewVerification::create([
+        'business_id' => $business->id,
+        'user_id' => $customer->id,
         'transaction_reference' => 'ORDER-123',
-        'evidence' => $file,
-        'rating' => 4,
-        'comment' => 'Great service and a friendly, knowledgeable team.',
-    ])->assertRedirect(route('reviews.create', $business));
-
-    $verification = ReviewVerification::query()->sole();
+        'transaction_hash' => hash_hmac('sha256', 'order-123', config('app.key')),
+        'evidence' => base64_encode($contents),
+        'evidence_type' => 'image/png',
+        'draft_rating' => 4,
+        'draft_comment' => 'Great service and a friendly, knowledgeable team.',
+    ]);
+    $verification->refresh();
     expect($verification->status)->toBe('pending')
         ->and($verification->transaction_reference)->toBe('ORDER-123')
         ->and(base64_decode($verification->evidence, true))->toBe($contents);
@@ -135,7 +193,7 @@ it('verifies evidence privately then publishes exactly one review per approved t
     expect($raw->transaction_reference)->not->toBe('ORDER-123')
         ->and($raw->evidence)->not->toBe(base64_encode($contents));
 
-    $this->get(route('reviews.create', $business))->assertOk()
+    $this->actingAs($customer)->get(route('reviews.create', $business))->assertOk()
         ->assertSee('Pending')->assertDontSee('ORDER-123')
         ->assertDontSee('Publish review')
         ->assertSee('content="noindex, follow"', false);
@@ -182,7 +240,7 @@ it('verifies evidence privately then publishes exactly one review per approved t
     $this->get(route('reviews.create', $business))->assertSee('Review published: 4/5');
     $this->get(route('reviews.index', $business))->assertSee('Great service and a friendly, knowledgeable team.');
     $this->get(route('businesses.show', $business))
-        ->assertSee('4.0 out of 5 (1 verified review)', false)
+        ->assertSee('4.0 out of 5 (1 review)', false)
         ->assertSee('data-review-stars="5"', false);
     Livewire::test('business-list')
         ->assertSee('4.0 (1)')
@@ -200,11 +258,16 @@ it('allows rejected evidence to be resubmitted and deletes its sensitive fields'
     $customer = User::factory()->create();
     $admin = User::factory()->create(['is_admin' => true]);
 
-    $this->actingAs($customer)->post(route('reviews.verify', $business), [
-        'transaction_reference' => 'RETRY-1', 'evidence' => UploadedFile::fake()->image('receipt.png'),
-        'rating' => 5, 'comment' => 'Excellent help and a smooth, professional experience.',
-    ])->assertSessionHasNoErrors();
-    $verification = ReviewVerification::query()->sole();
+    $verification = ReviewVerification::create([
+        'business_id' => $business->id,
+        'user_id' => $customer->id,
+        'transaction_reference' => 'RETRY-1',
+        'transaction_hash' => hash_hmac('sha256', 'retry-1', config('app.key')),
+        'evidence' => base64_encode('receipt'),
+        'evidence_type' => 'image/png',
+        'draft_rating' => 5,
+        'draft_comment' => 'Excellent help and a smooth, professional experience.',
+    ]);
 
     $this->actingAs($admin)->post(route('admin.review-verifications.decide', $verification), ['decision' => 'rejected'])
         ->assertRedirect();
@@ -217,6 +280,7 @@ it('allows rejected evidence to be resubmitted and deletes its sensitive fields'
 
     $this->actingAs($customer)->get(route('reviews.create', $business))
         ->assertSee('Rejected')->assertDontSee('Publish review');
+    $this->mock(ReceiptScanner::class)->shouldReceive('matches')->once()->andReturnTrue();
     $this->post(route('reviews.verify', $business), [
         'transaction_reference' => 'RETRY-1', 'evidence' => UploadedFile::fake()->image('receipt.png'),
         'rating' => 5, 'comment' => 'Excellent help and a smooth, professional experience.',

@@ -61,7 +61,7 @@ class SeoMetadata
 
             if ($request->routeIs('reviews.index')) {
                 $title = "Reviews for {$business->name} | Noir Directory";
-                $description = "Read verified customer reviews for {$business->name} in {$business->location}.";
+                $description = "Read customer reviews for {$business->name} in {$business->location}.";
             } elseif ($request->routeIs('business.link')) {
                 $customPage = app(CustomPageContent::class)->forBusiness($business);
                 $title = trim((string) ($customPage['hero_title'] ?: $business->name)).' | '.$business->name;

@@ -699,10 +699,13 @@ new class extends Component
                                     @if ($business->reviews_count > 0)
                                         <span>{{ number_format($business->reviews_avg_rating, 1) }} ({{ $business->reviews_count }})</span>
                                     @else
-                                        <span class="sr-only">No verified reviews</span>
+                                        <span class="sr-only">No reviews</span>
                                     @endif
                                 </div>
                             </div>
+                            @if ($business->reviews_count > 0)
+                                <p class="mb-2 text-[10px] text-slate-500">May include receipt-checked reviews</p>
+                            @endif
 
                             @if ($business->distance_miles !== null)
                                 <span class="inline-flex items-center gap-1.5 mb-3 mr-1 text-[11px] font-semibold rounded-md px-2 py-0.5 bg-amber-50 text-amber-700" data-distance-badge>

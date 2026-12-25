@@ -20,4 +20,10 @@ class BusinessReview extends Model
     {
         return $this->belongsTo(Business::class);
     }
+
+    /** @return BelongsTo<ReviewVerification, $this> */
+    public function verification(): BelongsTo
+    {
+        return $this->belongsTo(ReviewVerification::class, 'review_verification_id');
+    }
 }

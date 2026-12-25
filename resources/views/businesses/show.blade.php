@@ -66,15 +66,16 @@
                 </a>
             @endif
 
-            <h2 class="mt-8 text-xl font-bold text-slate-900">Verified customer reviews</h2>
+            <h2 class="mt-8 text-xl font-bold text-slate-900">Customer reviews</h2>
             <div class="mt-3 flex items-center gap-2">
                 <x-review-stars :rating="$business->reviews_count > 0 ? $business->reviews_avg_rating : null" :count="$business->reviews_count" />
                 @if ($business->reviews_count > 0)
-                    <p class="text-slate-600">{{ number_format($business->reviews_avg_rating, 1) }} out of 5 ({{ $business->reviews_count }} verified {{ $business->reviews_count === 1 ? 'review' : 'reviews' }})</p>
+                    <p class="text-slate-600">{{ number_format($business->reviews_avg_rating, 1) }} out of 5 ({{ $business->reviews_count }} {{ $business->reviews_count === 1 ? 'review' : 'reviews' }})</p>
                 @else
-                    <p class="text-slate-600">No verified reviews</p>
+                    <p class="text-slate-600">No reviews</p>
                 @endif
             </div>
+            <p class="mt-1 text-xs text-slate-500">Ratings may include receipt-checked reviews; receipt scans do not prove a purchase is genuine.</p>
             @if ($business->is_verified)
                 <a wire:navigate href="{{ route('reviews.index', $business) }}" class="mt-3 inline-block font-semibold text-amber-700 hover:underline">Read reviews for {{ $business->name }}</a>
             @endif

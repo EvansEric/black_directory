@@ -25,11 +25,12 @@
                     <x-review-stars :rating="$business->reviews_count > 0 ? $business->reviews_avg_rating : null" :count="$business->reviews_count" size="text-base" />
                     <p class="text-sm font-bold text-white/90">
                         @if ($business->reviews_count > 0)
-                            {{ number_format($business->reviews_avg_rating, 1) }} out of 5 ({{ $business->reviews_count }} verified {{ $business->reviews_count === 1 ? 'review' : 'reviews' }})
+                            {{ number_format($business->reviews_avg_rating, 1) }} out of 5 ({{ $business->reviews_count }} {{ $business->reviews_count === 1 ? 'review' : 'reviews' }})
                         @else
-                            No verified reviews
+                            No reviews
                         @endif
                     </p>
+                    @if ($business->reviews_count > 0)<p class="text-xs text-white/75">May include receipt-checked reviews</p>@endif
                 </div>
             </section>
 

@@ -3,11 +3,14 @@
 namespace App\Http\Controllers;
 
 use App\Models\Business;
+use App\Models\BusinessReview;
 use App\Models\ReviewVerification;
+use App\Services\ReceiptScanner;
 use Illuminate\Database\UniqueConstraintViolationException;
 use Illuminate\Http\RedirectResponse;
 use Illuminate\Http\Request;
 use Illuminate\Support\Facades\DB;
+use Illuminate\Support\Str;
 use Illuminate\Validation\ValidationException;
 use Illuminate\View\View;
 
@@ -20,7 +23,7 @@ class ReviewController extends Controller
 
         return view('reviews.index', [
             'business' => $business,
-            'reviews' => $business->reviews()->with('user')->latest()->paginate(10),
+            'reviews' => $business->reviews()->with(['user', 'verification'])->latest()->paginate(10),
         ]);
     }
 
@@ -38,7 +41,7 @@ class ReviewController extends Controller
         ]);
     }
 
-    public function requestVerification(Request $request, Business $business): RedirectResponse
+    public function requestVerification(Request $request, Business $business, ReceiptScanner $scanner): RedirectResponse
     {
         $this->authorizeCustomer($request, $business);
         abort_unless($request->user()->hasVerifiedEmail(), 403, 'Verify your email address before submitting evidence.');
@@ -59,19 +62,39 @@ class ReviewController extends Controller
             throw ValidationException::withMessages(['comment' => 'Write at least 20 characters about your experience.']);
         }
 
-        $hash = hash_hmac('sha256', mb_strtolower($reference), config('app.key'));
+        $normalizedReference = preg_replace('/[^a-z0-9]/', '', strtolower(Str::ascii($reference)));
+        if (strlen($normalizedReference) < 4) {
+            throw ValidationException::withMessages(['transaction_reference' => 'The reference must contain at least four letters or digits.']);
+        }
+
+        $hash = hash_hmac('sha256', $normalizedReference, config('app.key'));
+        $legacyHash = hash_hmac('sha256', mb_strtolower($reference), config('app.key'));
         $file = $request->file('evidence');
 
+        if ($business->reviewVerifications()->whereIn('transaction_hash', [$hash, $legacyHash])->exists()) {
+            throw ValidationException::withMessages(['transaction_reference' => 'This reference has already been submitted for this business.']);
+        }
+
+        if (! $scanner->matches($file, $business->name, $reference)) {
+            throw ValidationException::withMessages(['evidence' => 'Could not find the business name, reference and date on the first page. Upload a clear receipt and try again.']);
+        }
+
         try {
-            $business->reviewVerifications()->create([
-                'user_id' => $request->user()->id,
-                'transaction_hash' => $hash,
-                'transaction_reference' => $reference,
-                'evidence' => base64_encode($file->getContent()),
-                'evidence_type' => $file->getMimeType(),
-                'draft_rating' => $data['rating'],
-                'draft_comment' => $comment,
-            ]);
+            DB::transaction(function () use ($business, $request, $data, $comment, $hash): BusinessReview {
+                $verification = $business->reviewVerifications()->create([
+                    'user_id' => $request->user()->id,
+                    'transaction_hash' => $hash,
+                    'status' => 'consumed',
+                    'verification_method' => 'receipt_scan',
+                ]);
+
+                return $business->reviews()->create([
+                    'user_id' => $request->user()->id,
+                    'review_verification_id' => $verification->id,
+                    'rating' => $data['rating'],
+                    'comment' => $comment,
+                ]);
+            });
         } catch (UniqueConstraintViolationException $exception) {
             if (! $business->reviewVerifications()->where('transaction_hash', $hash)->exists()) {
                 throw $exception;
@@ -81,7 +104,7 @@ class ReviewController extends Controller
         }
 
         return redirect()->route('reviews.create', $business)
-            ->with('status', 'Evidence submitted for admin review. Return here to check its status.');
+            ->with('status', 'Your receipt-checked review has been published.');
     }
 
     public function store(Request $request, Business $business): RedirectResponse

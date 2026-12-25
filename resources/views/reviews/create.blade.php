@@ -3,7 +3,7 @@
     <main class="mx-auto w-full max-w-3xl grow px-4 py-10 sm:px-6">
         <a wire:navigate href="{{ route('businesses.show', $business) }}" class="text-sm font-semibold text-amber-700 hover:underline">&larr; {{ $business->name }}</a>
         <h1 class="mt-4 font-serif text-3xl font-bold text-slate-900">Review {{ $business->name }}</h1>
-        <p class="mt-2 text-sm text-slate-600">An admin must verify your purchase or booking before you can publish a review. Each verified transaction permits one review.</p>
+        <p class="mt-2 text-sm text-slate-600">Your review is published when your receipt passes an automated text check. Receipt scanning cannot establish that a purchase was genuine.</p>
 
         @if (session('status'))
             <x-toastr-message :message="session('status')" />
@@ -31,13 +31,14 @@
 
             <section class="mt-6 rounded-2xl border border-slate-200 bg-white p-6">
                 <h2 class="text-lg font-bold text-slate-900">Submit purchase evidence</h2>
-                <p class="mt-2 text-sm text-slate-600">Upload a receipt or booking confirmation showing the business and transaction reference. Remove payment card and other unnecessary personal details first. Evidence is private and deleted when an admin decides your request. PDF, JPEG or PNG; maximum 5 MB.</p>
+                <p class="mt-2 text-sm text-slate-600">Upload a clear receipt or booking confirmation showing the business name, date and transaction reference on the first page. Remove payment card and other unnecessary personal details first. The file is scanned locally and is not retained. PDF, JPEG or PNG; maximum 5 MB.</p>
                 <form method="POST" action="{{ route('reviews.verify', $business) }}" enctype="multipart/form-data" class="mt-4 space-y-4" data-recaptcha-action="review_evidence">
                     @csrf
                     <x-recaptcha-field action="review_evidence" />
                     <div>
                         <label for="transaction_reference" class="block text-sm font-semibold text-slate-700">Receipt or booking reference</label>
                         <input id="transaction_reference" name="transaction_reference" value="{{ old('transaction_reference') }}" required maxlength="120" class="mt-1 w-full rounded-xl border border-slate-300 px-3 py-2 text-sm">
+                        <p class="mt-1 text-xs text-slate-500">Enter at least four letters or digits as shown on the receipt.</p>
                     </div>
                     <div>
                         <label for="evidence" class="block text-sm font-semibold text-slate-700">Evidence file</label>
@@ -57,7 +58,7 @@
                         <textarea id="comment" name="comment" required minlength="20" maxlength="2000" rows="4" class="mt-1 w-full rounded-xl border border-slate-300 px-3 py-2 text-sm">{{ old('comment') }}</textarea>
                         <p class="mt-1 text-xs text-slate-500">Minimum 20 characters. Tell customers what you purchased and describe your experience.</p>
                     </div>
-                    <button class="rounded-xl bg-amber-600 px-4 py-2 text-sm font-bold text-white">Submit for verification</button>
+                    <button class="rounded-xl bg-amber-600 px-4 py-2 text-sm font-bold text-white">Scan receipt and publish review</button>
                 </form>
             </section>
 

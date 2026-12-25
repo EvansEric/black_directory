@@ -10,7 +10,7 @@ class ReviewVerification extends Model
 {
     protected $fillable = [
         'business_id', 'user_id', 'status', 'transaction_hash', 'transaction_reference',
-        'evidence', 'evidence_type', 'draft_rating', 'draft_comment', 'decided_by', 'decided_at',
+        'evidence', 'evidence_type', 'draft_rating', 'draft_comment', 'decided_by', 'decided_at', 'verification_method',
     ];
 
     protected function casts(): array

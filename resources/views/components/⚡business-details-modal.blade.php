@@ -87,11 +87,12 @@ new class extends Component
                         <div class="mt-1 flex items-center gap-1 text-xs font-bold text-amber-800">
                             <x-review-stars :rating="$reviewCount > 0 ? $business->reviews()->avg('rating') : null" :count="$reviewCount" />
                             @if ($reviewCount > 0)
-                                <span>{{ number_format($business->reviews()->avg('rating'), 1) }} ({{ $reviewCount }} verified {{ $reviewCount === 1 ? 'review' : 'reviews' }})</span>
+                                <span>{{ number_format($business->reviews()->avg('rating'), 1) }} ({{ $reviewCount }} {{ $reviewCount === 1 ? 'review' : 'reviews' }})</span>
                             @else
-                                <span>No verified reviews</span>
+                                <span>No reviews</span>
                             @endif
                         </div>
+                        @if ($reviewCount > 0)<p class="mt-1 text-xs text-slate-500">May include receipt-checked reviews</p>@endif
                     </div>
 
                     @if ($business->description)
@@ -165,7 +166,7 @@ new class extends Component
                     @endif
 
                     <div class="border-t border-slate-200 pt-4">
-                        <h4 class="text-sm font-bold text-slate-900">Verified customer reviews</h4>
+                        <h4 class="text-sm font-bold text-slate-900">Customer reviews</h4>
                         <x-review-action :business="$business" />
                         @forelse ($business->reviews()->with('user')->latest()->limit(5)->get() as $review)
                             <div class="mt-3 text-xs text-slate-600">
@@ -173,10 +174,10 @@ new class extends Component
                                 @if ($review->comment)<p class="mt-1 whitespace-pre-line">{{ $review->comment }}</p>@endif
                             </div>
                         @empty
-                            <p class="mt-2 text-xs text-slate-500">No verified reviews yet.</p>
+                            <p class="mt-2 text-xs text-slate-500">No reviews yet.</p>
                         @endforelse
                         @if ($reviewCount > 5)
-                            <a wire:navigate href="{{ route('reviews.index', $business) }}" class="mt-3 block text-xs font-bold text-amber-700 hover:underline">See all verified reviews</a>
+                            <a wire:navigate href="{{ route('reviews.index', $business) }}" class="mt-3 block text-xs font-bold text-amber-700 hover:underline">See all reviews</a>
                         @endif
                     </div>
 

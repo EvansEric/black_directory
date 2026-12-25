@@ -1,6 +1,7 @@
 <?php
 
 use App\Models\Business;
+use App\Services\ListingCompleteness;
 use Illuminate\Support\Facades\Auth;
 use Livewire\Attributes\Computed;
 use Livewire\Attributes\Layout;
@@ -69,6 +70,9 @@ class extends Component
             </div>
 
             @forelse ($this->businesses as $business)
+                @php
+                    $completeness = app(ListingCompleteness::class)->evaluate($business);
+                @endphp
                 <article
                     wire:key="profile-business-{{ $business->id }}"
                     class="flex flex-col gap-4 border-b border-slate-100 py-5 first:pt-0 last:border-b-0 last:pb-0 sm:flex-row sm:items-center sm:justify-between"
@@ -92,6 +96,18 @@ class extends Component
                             <p class="mt-1 text-xs font-semibold text-slate-500">
                                 {{ \App\Services\SubscriptionGating::TIERS[\App\Services\SubscriptionGating::getEffectiveTier($business)]['name'] }} plan
                             </p>
+                            <div class="mt-2">
+                                <div class="flex items-center justify-between text-[11px] font-semibold text-slate-500">
+                                    <span>Listing completeness</span>
+                                    <span>{{ $completeness['score'] }}%</span>
+                                </div>
+                                <div class="mt-1 h-1.5 w-48 overflow-hidden rounded-full bg-slate-100">
+                                    <div class="h-full rounded-full bg-amber-500" style="width: {{ $completeness['score'] }}%"></div>
+                                </div>
+                                @if ($completeness['missing'])
+                                    <p class="mt-1 max-w-md text-[11px] text-slate-500">Next: {{ implode(', ', array_slice($completeness['missing'], 0, 3)) }}</p>
+                                @endif
+                            </div>
                             @if ($business->subscription_status === 'local_trial' && $business->subscription_ends_at?->isFuture())
                                 <p class="mt-1 text-xs text-slate-500">Free trial ends {{ $business->subscription_ends_at->format('M j, Y') }}. Subscribe to keep paid features.</p>
                             @endif

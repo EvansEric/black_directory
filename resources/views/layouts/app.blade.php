@@ -23,6 +23,7 @@
     <link rel="icon" href="{{ asset('images/favicon.ico') }}" sizes="32x32">
     <meta name="theme-color" content="#0f172a">
     <meta name="format-detection" content="telephone=no">
+    <link rel="manifest" href="{{ asset('manifest.webmanifest') }}">
 
     @unless ($isDraftPreview ?? false)
         <x-recaptcha-script />

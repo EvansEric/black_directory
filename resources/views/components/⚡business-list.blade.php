@@ -57,6 +57,7 @@ new class extends Component
     #[Url(as: 'video')]
     public bool $hasVideo = false;
 
+    #[Url(as: 'view')]
     public string $displayMode = 'list';
 
     public array $categories = ['All', ...Business::CATEGORIES];
@@ -422,6 +423,29 @@ new class extends Component
             </h2>
             <p class="text-xs text-slate-500 mt-1">@if ($this->businesses->total() >= 25) Showing {{ $this->businesses->count() }} of {{ $this->businesses->total() }} businesses @else Explore Verified Local Businesses @endif</p>
         </div>
+
+        @if (trim($search) !== '' || trim($location) !== '' || $category !== 'All' || $hasPerk || $hasVideo || $savedOnly)
+            <div class="flex flex-wrap gap-2" aria-label="Active directory filters">
+                @if (trim($search) !== '')
+                    <button type="button" wire:click="$set('search', '')" class="rounded-full border border-amber-200 bg-amber-50 px-3 py-1 text-[11px] font-semibold text-amber-800">Search: {{ $search }} <i class="fa-solid fa-xmark ml-1"></i></button>
+                @endif
+                @if (trim($location) !== '')
+                    <button type="button" wire:click="$set('location', '')" class="rounded-full border border-amber-200 bg-amber-50 px-3 py-1 text-[11px] font-semibold text-amber-800">Location: {{ $location }} <i class="fa-solid fa-xmark ml-1"></i></button>
+                @endif
+                @if ($category !== 'All')
+                    <button type="button" wire:click="selectCategory('All')" class="rounded-full border border-amber-200 bg-amber-50 px-3 py-1 text-[11px] font-semibold text-amber-800">{{ $category }} <i class="fa-solid fa-xmark ml-1"></i></button>
+                @endif
+                @if ($hasPerk)
+                    <button type="button" wire:click="$set('hasPerk', false)" class="rounded-full border border-emerald-200 bg-emerald-50 px-3 py-1 text-[11px] font-semibold text-emerald-800">Community perk <i class="fa-solid fa-xmark ml-1"></i></button>
+                @endif
+                @if ($hasVideo)
+                    <button type="button" wire:click="$set('hasVideo', false)" class="rounded-full border border-amber-200 bg-amber-50 px-3 py-1 text-[11px] font-semibold text-amber-800">Video <i class="fa-solid fa-xmark ml-1"></i></button>
+                @endif
+                @if ($savedOnly)
+                    <button type="button" wire:click="showAllBusinesses" class="rounded-full border border-red-200 bg-red-50 px-3 py-1 text-[11px] font-semibold text-red-700">Saved only <i class="fa-solid fa-xmark ml-1"></i></button>
+                @endif
+            </div>
+        @endif
 
         <div class="flex min-w-0 flex-wrap items-center gap-2 lg:flex-nowrap" data-directory-filters>
             <label class="inline-flex shrink-0 items-center gap-1 whitespace-nowrap text-[11px] font-semibold text-slate-600"><input type="checkbox" wire:model.live="hasPerk" class="rounded border-slate-300 text-amber-600"> Has Community Perk</label>

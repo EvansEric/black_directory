@@ -1,0 +1,16 @@
+{
+  "name": "Noir Directory",
+  "short_name": "Noir",
+  "description": "Discover and support Black-owned local businesses.",
+  "start_url": "/",
+  "display": "standalone",
+  "background_color": "#f8fafc",
+  "theme_color": "#0f172a",
+  "icons": [
+    {
+      "src": "/images/favicon.ico",
+      "sizes": "32x32",
+      "type": "image/x-icon"
+    }
+  ]
+}

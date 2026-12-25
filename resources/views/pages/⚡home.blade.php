@@ -62,6 +62,34 @@ class extends Component
         </div>
     </section>
 
+    <section class="border-b border-slate-200 bg-white px-4 py-8 sm:px-6 lg:px-8">
+        <div class="mx-auto max-w-7xl">
+            <p class="text-xs font-bold uppercase tracking-wider text-amber-700">Curated discoveries</p>
+            <div class="mt-3 grid gap-3 sm:grid-cols-2 lg:grid-cols-4">
+                <a wire:navigate href="{{ route('collections.show', 'houston-black-owned-brunch') }}" class="rounded-xl border border-slate-200 p-4 transition hover:border-amber-300 hover:bg-amber-50">
+                    <i class="fa-solid fa-utensils text-amber-600"></i>
+                    <h2 class="mt-2 font-bold text-slate-900">Black-Owned Brunch</h2>
+                    <p class="mt-1 text-xs text-slate-500">Featured dining spots in Houston</p>
+                </a>
+                <a wire:navigate href="{{ route('collections.show', 'verified-home-services') }}" class="rounded-xl border border-slate-200 p-4 transition hover:border-amber-300 hover:bg-amber-50">
+                    <i class="fa-solid fa-house text-amber-600"></i>
+                    <h2 class="mt-2 font-bold text-slate-900">Verified Home Services</h2>
+                    <p class="mt-1 text-xs text-slate-500">Trusted professionals for projects</p>
+                </a>
+                <a wire:navigate href="{{ route('collections.show', 'open-now') }}" class="rounded-xl border border-slate-200 p-4 transition hover:border-amber-300 hover:bg-amber-50">
+                    <i class="fa-solid fa-clock text-amber-600"></i>
+                    <h2 class="mt-2 font-bold text-slate-900">Open Now</h2>
+                    <p class="mt-1 text-xs text-slate-500">Discover businesses ready today</p>
+                </a>
+                <a wire:navigate href="{{ route('collections.show', 'community-favorites') }}" class="rounded-xl border border-slate-200 p-4 transition hover:border-amber-300 hover:bg-amber-50">
+                    <i class="fa-solid fa-heart text-amber-600"></i>
+                    <h2 class="mt-2 font-bold text-slate-900">Community Favorites</h2>
+                    <p class="mt-1 text-xs text-slate-500">Highly rated local businesses</p>
+                </a>
+            </div>
+        </div>
+    </section>
+
     {{-- Main Content --}}
     <main class="mx-auto w-full max-w-7xl grow px-4 py-10 sm:px-6 lg:px-8 lg:py-12">
         <div class="grid grid-cols-1 items-start gap-8 {{ config('app.advertisements_enabled') ? 'xl:grid-cols-[minmax(0,1fr)_18rem]' : '' }}">

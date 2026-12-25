@@ -134,6 +134,11 @@ class extends Component
                         >
                             {{ $this->currentTier() === $plan['key'] ? 'Manage '.$plan['name'].' (current)' : 'Choose '.$plan['name'] }}
                         </button>
+                        @if ($plan['key'] !== 'free')
+                            <p class="mt-3 text-center text-[11px] leading-relaxed text-slate-500">
+                                Cancel anytime. Renewal stops at the end of the current billing period.
+                            </p>
+                        @endif
                     </article>
                 @endforeach
             </div>

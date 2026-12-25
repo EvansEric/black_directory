@@ -6,6 +6,9 @@ use App\Models\Business;
 use App\Models\BusinessReview;
 use App\Models\ReviewVerification;
 use App\Services\ReceiptScanner;
+use App\Models\ListingReport;
+use App\Models\BusinessReviewResponse;
+use App\Models\BusinessReviewVote;
 use Illuminate\Database\UniqueConstraintViolationException;
 use Illuminate\Http\RedirectResponse;
 use Illuminate\Http\Request;
@@ -16,15 +19,71 @@ use Illuminate\View\View;
 
 class ReviewController extends Controller
 {
-    public function index(Business $business): View
+    public function index(Request $request, Business $business): View
     {
         abort_unless($business->is_verified, 404);
         $business->load('user');
+        $sort = $request->validate(['sort' => ['nullable', 'in:newest,highest,lowest,helpful']])['sort'] ?? 'newest';
+        $reviews = $business->reviews()->with(['user', 'verification', 'response', 'votes']);
+        $reviews = match ($sort) {
+            'highest' => $reviews->orderByDesc('rating')->latest(),
+            'lowest' => $reviews->orderBy('rating')->latest(),
+            'helpful' => $reviews->withCount(['votes as helpful_count' => fn ($query) => $query->where('helpful', true)])
+                ->orderByDesc('helpful_count')->latest(),
+            default => $reviews->latest(),
+        };
 
         return view('reviews.index', [
             'business' => $business,
-            'reviews' => $business->reviews()->with(['user', 'verification'])->latest()->paginate(10),
+            'reviews' => $reviews->paginate(10)->withQueryString(),
+            'sort' => $sort,
         ]);
+    }
+
+    public function report(Request $request, Business $business): RedirectResponse
+    {
+        $data = $request->validate([
+            'reason' => ['required', 'in:incorrect_information,closed,ownership,fraud,other'],
+            'details' => ['nullable', 'string', 'max:2000'],
+        ]);
+
+        ListingReport::create([
+            'business_id' => $business->id,
+            'user_id' => $request->user()?->id,
+            'reason' => $data['reason'],
+            'details' => filled($data['details'] ?? null) ? trim($data['details']) : null,
+        ]);
+
+        return back()->with('status', 'Your report was submitted for review.');
+    }
+
+    public function vote(Request $request, BusinessReview $review): RedirectResponse
+    {
+        $data = $request->validate(['helpful' => ['required', 'boolean']]);
+        BusinessReviewVote::query()->updateOrCreate(
+            ['review_id' => $review->id, 'user_id' => $request->user()->id],
+            ['helpful' => (bool) $data['helpful']],
+        );
+
+        return back();
+    }
+
+    public function respond(Request $request, BusinessReview $review): RedirectResponse
+    {
+        $business = $review->business;
+        abort_unless(
+            $request->user()->is_admin
+            || $request->user()->is_super_admin
+            || $request->user()->id === $business->user_id,
+            403,
+        );
+        $data = $request->validate(['response' => ['required', 'string', 'min:10', 'max:2000']]);
+        BusinessReviewResponse::query()->updateOrCreate(
+            ['review_id' => $review->id],
+            ['user_id' => $request->user()->id, 'response' => trim($data['response'])],
+        );
+
+        return back()->with('status', 'Your response was published.');
     }
 
     public function create(Request $request, Business $business): View

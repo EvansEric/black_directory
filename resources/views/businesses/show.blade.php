@@ -80,6 +80,24 @@
                 <a wire:navigate href="{{ route('reviews.index', $business) }}" class="mt-3 inline-block font-semibold text-amber-700 hover:underline">Read reviews for {{ $business->name }}</a>
             @endif
             <x-review-action :business="$business" />
+
+            <details class="mt-8 border-t border-slate-100 pt-5">
+                <summary class="cursor-pointer text-sm font-semibold text-slate-600">Report incorrect listing information</summary>
+                <form method="POST" action="{{ route('businesses.report', $business) }}" class="mt-4 rounded-xl bg-slate-50 p-4">
+                    @csrf
+                    <label for="report-reason" class="text-xs font-bold text-slate-700">Reason</label>
+                    <select id="report-reason" name="reason" required class="mt-1 w-full rounded-lg border border-slate-300 bg-white px-3 py-2 text-sm">
+                        <option value="incorrect_information">Incorrect information</option>
+                        <option value="closed">Business appears closed</option>
+                        <option value="ownership">Ownership concern</option>
+                        <option value="fraud">Possible fraud</option>
+                        <option value="other">Other</option>
+                    </select>
+                    <label for="report-details" class="mt-3 block text-xs font-bold text-slate-700">Details</label>
+                    <textarea id="report-details" name="details" maxlength="2000" rows="3" class="mt-1 w-full rounded-lg border border-slate-300 p-3 text-sm"></textarea>
+                    <button class="mt-3 rounded-lg bg-slate-900 px-4 py-2 text-xs font-bold text-white">Submit report</button>
+                </form>
+            </details>
         </article>
     </main>
     <x-footer />

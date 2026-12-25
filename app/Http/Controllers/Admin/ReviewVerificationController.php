@@ -40,7 +40,10 @@ class ReviewVerificationController extends Controller
 
     public function decide(Request $request, ReviewVerification $verification): RedirectResponse
     {
-        $data = $request->validate(['decision' => ['required', 'in:approved,rejected']]);
+        $data = $request->validate([
+            'decision' => ['required', 'in:approved,rejected'],
+            'admin_note' => ['nullable', 'string', 'max:2000'],
+        ]);
 
         DB::transaction(function () use ($request, $verification, $data): void {
             $verification = ReviewVerification::query()->lockForUpdate()->findOrFail($verification->id);
@@ -56,6 +59,7 @@ class ReviewVerificationController extends Controller
                 'evidence_type' => null,
                 'decided_by' => $request->user()->id,
                 'decided_at' => now(),
+                'admin_note' => filled($data['admin_note'] ?? null) ? trim($data['admin_note']) : null,
             ]);
 
             if ($wasApproved && $verification->draft_rating !== null && $verification->draft_comment !== null) {

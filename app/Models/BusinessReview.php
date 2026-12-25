@@ -4,6 +4,8 @@ namespace App\Models;
 
 use Illuminate\Database\Eloquent\Model;
 use Illuminate\Database\Eloquent\Relations\BelongsTo;
+use Illuminate\Database\Eloquent\Relations\HasOne;
+use Illuminate\Database\Eloquent\Relations\HasMany;
 
 class BusinessReview extends Model
 {
@@ -25,5 +27,17 @@ class BusinessReview extends Model
     public function verification(): BelongsTo
     {
         return $this->belongsTo(ReviewVerification::class, 'review_verification_id');
+    }
+
+    /** @return HasOne<BusinessReviewResponse, $this> */
+    public function response(): HasOne
+    {
+        return $this->hasOne(BusinessReviewResponse::class, 'review_id');
+    }
+
+    /** @return HasMany<BusinessReviewVote, $this> */
+    public function votes(): HasMany
+    {
+        return $this->hasMany(BusinessReviewVote::class, 'review_id');
     }
 }

@@ -28,6 +28,8 @@
                         <a href="{{ route('admin.review-verifications.evidence', $verification) }}" class="mt-3 inline-block text-sm font-bold text-amber-700 hover:underline">Download evidence</a>
                         <form method="POST" action="{{ route('admin.review-verifications.decide', $verification) }}" class="mt-4 flex gap-2">
                             @csrf
+                            <label for="note-{{ $verification->id }}" class="sr-only">Internal admin note</label>
+                            <input id="note-{{ $verification->id }}" name="admin_note" maxlength="2000" placeholder="Internal note (optional)" class="min-w-0 flex-1 rounded-xl border border-slate-300 px-3 py-2 text-sm">
                             <button name="decision" value="approved" class="rounded-xl bg-emerald-700 px-4 py-2 text-sm font-bold text-white">Approve</button>
                             <button name="decision" value="rejected" class="rounded-xl bg-red-700 px-4 py-2 text-sm font-bold text-white">Reject</button>
                         </form>

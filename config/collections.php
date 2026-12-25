@@ -16,4 +16,16 @@ return [
         'categories' => ['Home & Trades', 'Cleaning & Maintenance'],
         'verified' => true,
     ],
+    'open-now' => [
+        'title' => 'Black-Owned Businesses Open Now',
+        'description' => 'Find currently open Black-owned businesses in the Noir Directory.',
+        'intro' => 'Discover local businesses ready to serve your community today.',
+        'verified' => true,
+    ],
+    'community-favorites' => [
+        'title' => 'Community Favorites',
+        'description' => 'Explore highly rated Black-owned businesses featured in the Noir Directory.',
+        'intro' => 'Browse well-reviewed businesses selected from local community activity.',
+        'verified' => true,
+    ],
 ];

@@ -530,3 +530,11 @@ document.addEventListener('alpine:init', () => {
         },
     }));
 });
+
+if ('serviceWorker' in navigator) {
+    window.addEventListener('load', () => {
+        navigator.serviceWorker.register('/sw.js').catch(() => {
+            // Offline support is optional; directory functionality remains fully available.
+        });
+    });
+}

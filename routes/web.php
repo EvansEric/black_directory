@@ -53,6 +53,12 @@ Route::middleware('auth')->prefix('/businesses/{business}/custom-page')->name('b
     Route::get('/draft-assets/{type}/{file}', [CustomPagePreviewController::class, 'asset'])->name('draft-asset');
 });
 Route::get('/businesses/{business}/reviews', [ReviewController::class, 'index'])->name('reviews.index');
+Route::post('/businesses/{business}/report', [ReviewController::class, 'report'])
+    ->middleware('throttle:5,60')->name('businesses.report');
+Route::post('/reviews/{review}/vote', [ReviewController::class, 'vote'])
+    ->middleware(['auth', 'throttle:30,1'])->name('reviews.vote');
+Route::post('/reviews/{review}/response', [ReviewController::class, 'respond'])
+    ->middleware(['auth', 'throttle:10,1'])->name('reviews.respond');
 
 Route::middleware('admin')->prefix('admin')->name('admin.')->group(function () {
     Route::livewire('/dashboard', 'pages::admin-dashboard')->name('dashboard');

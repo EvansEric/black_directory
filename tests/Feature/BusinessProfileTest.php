@@ -88,12 +88,31 @@ it('lets users upload and remove an avatar from settings', function () {
     $avatar = $user->fresh()->avatar;
     expect($avatar)->not->toBeNull();
     Storage::disk('public')->assertExists($avatar);
-    $component->assertSeeHtml('src="'.asset('storage/'.$avatar).'"');
+    $component->assertSeeHtml('src="'.Storage::disk('public')->url($avatar).'"');
 
     $component->call('removeAvatar');
 
     expect($user->fresh()->avatar)->toBeNull();
     Storage::disk('public')->assertMissing($avatar);
+});
+
+it('uses the public disk cloud URL for uploaded avatars in settings and navigation', function () {
+    Storage::fake('public', ['url' => 'https://objects.example.test']);
+    $user = User::factory()->create();
+
+    $component = Livewire::actingAs($user)
+        ->test('pages::settings')
+        ->set('avatarUpload', UploadedFile::fake()->image('avatar.jpg'));
+
+    $avatar = $user->fresh()->avatar;
+    expect($avatar)->not->toBeNull();
+    Storage::disk('public')->assertExists($avatar);
+    $component->assertSeeHtml('src="https://objects.example.test/'.$avatar.'"')
+        ->assertDontSeeHtml('src="'.asset('storage/'.$avatar).'"');
+
+    Livewire::test('navigation')
+        ->assertSeeHtml('src="https://objects.example.test/'.$avatar.'"')
+        ->assertDontSeeHtml('src="'.asset('storage/'.$avatar).'"');
 });
 
 it('allows admins to manage their account settings', function () {

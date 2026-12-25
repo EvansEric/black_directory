@@ -117,7 +117,7 @@ new class extends Component
                     <div class="relative">
                         <button @click="userMenuOpen = !userMenuOpen" class="flex h-9 w-9 items-center justify-center overflow-hidden rounded-full bg-amber-500 text-sm font-bold text-slate-900 transition hover:bg-amber-400 sm:h-10 sm:w-10">
                             @if (auth()->user()->avatar)
-                                <img src="{{ asset('storage/'.auth()->user()->avatar) }}" alt="{{ auth()->user()->name }} avatar" class="h-full w-full object-cover">
+                                <img src="{{ \Illuminate\Support\Facades\Storage::disk('public')->url(auth()->user()->avatar) }}" alt="{{ auth()->user()->name }} avatar" class="h-full w-full object-cover">
                             @else
                                 {{ strtoupper(substr(auth()->user()->name, 0, 1)) }}
                             @endif

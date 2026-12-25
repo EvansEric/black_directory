@@ -376,7 +376,7 @@ class extends Component
             <div class="flex flex-col gap-6 sm:flex-row sm:items-center">
                 <div class="flex h-24 w-24 shrink-0 items-center justify-center overflow-hidden rounded-full bg-amber-500 text-3xl font-bold text-slate-900">
                     @if (auth()->user()->avatar)
-                        <img src="{{ asset('storage/'.auth()->user()->avatar) }}" alt="{{ auth()->user()->name }} avatar" class="h-full w-full object-cover">
+                        <img src="{{ Storage::disk('public')->url(auth()->user()->avatar) }}" alt="{{ auth()->user()->name }} avatar" class="h-full w-full object-cover">
                     @else
                         {{ strtoupper(substr(auth()->user()->name, 0, 1)) }}
                     @endif

@@ -12,6 +12,8 @@ use InvalidArgumentException;
 
 class BusinessAnalytics
 {
+    public function __construct(private CookieConsent $consent) {}
+
     public const METRICS = [
         'profile_views' => 'Profile views',
         'website_clicks' => 'Website clicks',
@@ -26,7 +28,8 @@ class BusinessAnalytics
         }
 
         $viewer = $request->user();
-        if (! SubscriptionGating::canAccessAnalytics($business)
+        if (! $this->consent->allowsAnalytics($request)
+            || ! SubscriptionGating::canAccessAnalytics($business)
             || $viewer?->id === $business->user_id
             || $viewer?->is_admin
             || $request->isMethod('HEAD')

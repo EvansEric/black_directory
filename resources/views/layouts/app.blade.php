@@ -1,18 +1,7 @@
 <!DOCTYPE html>
-<html lang="en" class="h-full bg-slate-50">
+<html lang="en" class="h-full bg-slate-50" data-consent-tracking="{{ ($isDraftPreview ?? false) ? 'disabled' : 'enabled' }}">
 
 <head>
-    @unless ($isDraftPreview ?? false)
-    <script async src="https://www.googletagmanager.com/gtm.js?id=GTM-NGTSDXPP"></script>
-    <script>
-        window.dataLayer = window.dataLayer || [];
-
-        function gtag() {
-            dataLayer.push(arguments);
-        }
-        gtag('js', new Date());
-    </script>
-    @endunless
     <meta charset="UTF-8">
     <meta name="viewport" content="width=device-width, initial-scale=1.0">
     <meta name="csrf-token" content="{{ csrf_token() }}">
@@ -40,6 +29,7 @@
     {{ $slot ?? '' }}
     @yield('content')
 
+    <x-cookie-consent />
     @livewireScripts
 </body>
 

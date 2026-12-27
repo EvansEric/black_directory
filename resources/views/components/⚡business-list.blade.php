@@ -548,25 +548,28 @@ new class extends Component
     @if ($this->businesses->count() > 0)
         @if ($displayMode === 'map')
             @if (count($this->mapMarkers) > 0)
-                <section
-                    x-data="directoryMap"
-                    data-directory-map
-                    data-map-marker-count="{{ count($this->mapMarkers) }}"
-                    data-map-markers="{{ json_encode($this->mapMarkers, JSON_HEX_TAG | JSON_HEX_APOS | JSON_HEX_AMP | JSON_HEX_QUOT) }}"
-                    aria-label="Map of businesses on this page"
-                    class="overflow-hidden rounded-2xl border border-slate-200 bg-white shadow-sm"
-                >
-                    <div
-                        x-ref="map"
-                        wire:ignore
-                        class="h-[55vh] min-h-80 w-full sm:h-[32rem]"
-                        role="region"
-                        aria-label="Interactive business map"
-                    ></div>
-                    <p class="border-t border-slate-100 px-4 py-2 text-xs text-slate-500">
-                        Map shows businesses with saved locations on this results page. Map tiles © OpenStreetMap contributors.
-                    </p>
-                </section>
+                <template x-if="$store.cookieConsent.media">
+                    <section
+                        x-data="directoryMap"
+                        data-directory-map
+                        data-map-marker-count="{{ count($this->mapMarkers) }}"
+                        data-map-markers="{{ json_encode($this->mapMarkers, JSON_HEX_TAG | JSON_HEX_APOS | JSON_HEX_AMP | JSON_HEX_QUOT) }}"
+                        aria-label="Map of businesses on this page"
+                        class="overflow-hidden rounded-2xl border border-slate-200 bg-white shadow-sm"
+                    >
+                        <div
+                            x-ref="map"
+                            wire:ignore
+                            class="h-[55vh] min-h-80 w-full sm:h-[32rem]"
+                            role="region"
+                            aria-label="Interactive business map"
+                        ></div>
+                        <p class="border-t border-slate-100 px-4 py-2 text-xs text-slate-500">
+                            Map shows businesses with saved locations on this results page. Map tiles © OpenStreetMap contributors.
+                        </p>
+                    </section>
+                </template>
+                <x-external-media-consent />
             @else
                 <div class="rounded-2xl border border-dashed border-slate-300 bg-white px-6 py-12 text-center" data-directory-map-empty>
                     <i class="fa-solid fa-map-location-dot mb-3 text-2xl text-amber-600" aria-hidden="true"></i>

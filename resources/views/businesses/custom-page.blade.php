@@ -157,15 +157,18 @@
                             <div class="mt-10 grid gap-5 {{ count($videoUrls) > 1 ? 'sm:grid-cols-2' : 'mx-auto max-w-3xl' }}">
                                 @foreach ($videoUrls as $index => $videoUrl)
                                     <div class="{{ count($videoUrls) === 3 && $index === 2 ? 'sm:col-span-2 sm:mx-auto sm:w-full sm:max-w-2xl' : '' }}">
-                                        <iframe
-                                            src="{{ $videoUrl }}"
-                                            title="{{ $business->name }} video {{ $index + 1 }}"
-                                            class="aspect-video w-full rounded-xl border border-slate-200 bg-slate-950 shadow-sm"
-                                            loading="lazy"
-                                            allow="accelerometer; autoplay; clipboard-write; encrypted-media; gyroscope; picture-in-picture; web-share"
-                                            referrerpolicy="strict-origin-when-cross-origin"
-                                            allowfullscreen
-                                        ></iframe>
+                                        <template x-if="$store.cookieConsent.media">
+                                            <iframe
+                                                src="{{ $videoUrl }}"
+                                                title="{{ $business->name }} video {{ $index + 1 }}"
+                                                class="aspect-video w-full rounded-xl border border-slate-200 bg-slate-950 shadow-sm"
+                                                loading="lazy"
+                                                allow="accelerometer; autoplay; clipboard-write; encrypted-media; gyroscope; picture-in-picture; web-share"
+                                                referrerpolicy="strict-origin-when-cross-origin"
+                                                allowfullscreen
+                                            ></iframe>
+                                        </template>
+                                        <x-external-media-consent />
                                     </div>
                                 @endforeach
                             </div>

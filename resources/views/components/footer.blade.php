@@ -33,6 +33,11 @@
                         Listing & Subscription Disclosure
                     </a>
                 </li>
+                <li>
+                    <button type="button" x-data @click="$dispatch('open-cookie-preferences')" class="transition hover:text-slate-950">
+                        Cookie settings
+                    </button>
+                </li>
             </ul>
         </div>
     </div>

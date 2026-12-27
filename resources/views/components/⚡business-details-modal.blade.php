@@ -194,14 +194,17 @@ new class extends Component
                 </div>
 
                 <div class="h-72 bg-slate-100 lg:sticky lg:top-0 lg:h-[calc(100dvh-2rem)] lg:min-h-0">
-                    <iframe
-                        title="Map showing {{ $business->name }}"
-                        src="{{ $this->mapUrl(app(GoogleMapsEmbed::class)) }}"
-                        class="h-full w-full border-0"
-                        loading="lazy"
-                        allowfullscreen
-                        referrerpolicy="no-referrer-when-downgrade"
-                    ></iframe>
+                    <template x-if="$store.cookieConsent.media">
+                        <iframe
+                            title="Map showing {{ $business->name }}"
+                            src="{{ $this->mapUrl(app(GoogleMapsEmbed::class)) }}"
+                            class="h-full w-full border-0"
+                            loading="lazy"
+                            allowfullscreen
+                            referrerpolicy="no-referrer-when-downgrade"
+                        ></iframe>
+                    </template>
+                    <x-external-media-consent />
                 </div>
             </div>
         </div>

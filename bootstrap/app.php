@@ -6,6 +6,7 @@ use App\Http\Middleware\EnsureTwoFactorAuthenticated;
 use App\Http\Middleware\ThrottleAuthAction;
 use App\Http\Middleware\TrustConfiguredProxies;
 use App\Http\Middleware\VerifyRecaptcha;
+use App\Services\CookieConsent;
 use Illuminate\Foundation\Application;
 use Illuminate\Foundation\Configuration\Exceptions;
 use Illuminate\Foundation\Configuration\Middleware;
@@ -19,6 +20,7 @@ return Application::configure(basePath: dirname(__DIR__))
         health: '/up',
     )
     ->withMiddleware(function (Middleware $middleware): void {
+        $middleware->encryptCookies(except: [CookieConsent::COOKIE_NAME]);
         $middleware->replace(TrustProxies::class, TrustConfiguredProxies::class);
         $middleware->trustHosts(at: fn (): array => config('app.trusted_hosts', []), subdomains: false);
         $middleware->web(append: [

@@ -3,9 +3,15 @@
 use App\Models\Business;
 use App\Models\User;
 use App\Services\BusinessAnalytics;
+use App\Services\CookieConsent;
 use App\Services\SubscriptionGating;
 use Illuminate\Support\Facades\DB;
 use Livewire\Livewire;
+
+beforeEach(function () {
+    $this->withCredentials()->withUnencryptedCookie(CookieConsent::COOKIE_NAME, 'v1.1.0');
+    Livewire::withCookie(CookieConsent::COOKIE_NAME, 'v1.1.0');
+});
 
 function analyticsBusiness(array $attributes = [], ?User $owner = null): Business
 {

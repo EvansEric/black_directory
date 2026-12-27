@@ -41,7 +41,7 @@
                 <li><strong class="text-slate-700">Call-button clicks:</strong> Clicks on a phone link. These do not confirm a completed call.</li>
                 <li><strong class="text-slate-700">New saves:</strong> Times visitors saved your business during this period. Unsaving does not subtract from this total; saving again counts as another save.</li>
             </ul>
-            <p class="mt-4 border-t border-slate-100 pt-4 text-xs leading-relaxed text-slate-500">These are engagement counts, not unique customers, bookings, or sales. Your own activity, admin activity, and identified bots are excluded. Browser restrictions can prevent click tracking. Totals use {{ config('app.timezone') }} calendar dates, including today. Only daily business totals are stored in analytics, not visitor names, email addresses, or IP addresses.</p>
+            <p class="mt-4 border-t border-slate-100 pt-4 text-xs leading-relaxed text-slate-500">These are engagement counts, not unique customers, bookings, or sales. Your own activity, admin activity, and identified bots are excluded. Only activity from visitors who allow analytics is counted. Browser restrictions can prevent click tracking. Totals use {{ config('app.timezone') }} calendar dates, including today. Only daily business totals are stored in analytics, not visitor names, email addresses, or IP addresses.</p>
         </section>
     </main>
     <x-footer />

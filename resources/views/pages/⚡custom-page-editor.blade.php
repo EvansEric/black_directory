@@ -578,15 +578,18 @@ class extends Component
                         <div class="mt-4 grid gap-3 sm:grid-cols-3">
                             @foreach ($videoUrls as $index => $videoUrl)
                                 <div class="overflow-hidden rounded-xl bg-slate-100" wire:key="custom-page-video-{{ $sectionId }}-{{ $index }}">
-                                    <iframe
-                                        src="{{ $videoUrl }}"
-                                        title="{{ $business->name }} video {{ $index + 1 }}"
-                                        class="aspect-video w-full border-0"
-                                        loading="lazy"
-                                        allow="accelerometer; autoplay; clipboard-write; encrypted-media; gyroscope; picture-in-picture; web-share"
-                                        referrerpolicy="strict-origin-when-cross-origin"
-                                        allowfullscreen
-                                    ></iframe>
+                                    <template x-if="$store.cookieConsent.media">
+                                        <iframe
+                                            src="{{ $videoUrl }}"
+                                            title="{{ $business->name }} video {{ $index + 1 }}"
+                                            class="aspect-video w-full border-0"
+                                            loading="lazy"
+                                            allow="accelerometer; autoplay; clipboard-write; encrypted-media; gyroscope; picture-in-picture; web-share"
+                                            referrerpolicy="strict-origin-when-cross-origin"
+                                            allowfullscreen
+                                        ></iframe>
+                                    </template>
+                                    <x-external-media-consent />
                                 </div>
                             @endforeach
                         </div>

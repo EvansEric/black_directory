@@ -3,6 +3,7 @@ import 'leaflet/dist/leaflet.css';
 import nearMe from './near-me.js';
 import businessShare from './business-share.js';
 import businessHours from './business-hours.js';
+import cookieConsent, { readCookieConsent } from './cookie-consent.js';
 
 class ToastrManager {
     constructor() {
@@ -143,7 +144,7 @@ const customPageChannel = typeof BroadcastChannel === 'undefined'
 window.toastr = toastr;
 
 const trackBusinessClick = (event) => {
-    if ((event.type === 'auxclick' && event.button !== 1) || event.defaultPrevented) {
+    if (!readCookieConsent()?.analytics || (event.type === 'auxclick' && event.button !== 1) || event.defaultPrevented) {
         return;
     }
 
@@ -276,6 +277,7 @@ document.addEventListener('click', async (event) => {
 }, true);
 
 document.addEventListener('alpine:init', () => {
+    Alpine.store('cookieConsent', cookieConsent());
     Alpine.data('businessShare', businessShare);
     Alpine.data('businessHours', businessHours);
 

@@ -14,6 +14,7 @@ use Illuminate\Support\Facades\Hash;
 use Illuminate\Support\Facades\Password;
 use Illuminate\Support\Facades\Session;
 use Illuminate\Validation\ValidationException;
+use Illuminate\Validation\Rules\Password as PasswordRule;
 use Livewire\Component;
 
 new class extends Component
@@ -136,7 +137,17 @@ new class extends Component
         $data = $this->validate([
             'registerName' => ['required', 'string', 'max:255'],
             'registerEmail' => ['required', 'email', 'unique:users,email'],
-            'registerPassword' => ['required', 'string', 'min:8', 'confirmed'],
+            'registerPassword' => [
+                'required',
+                'string',
+                'confirmed',
+                PasswordRule::min(8)
+                    ->mixedCase()
+                    ->letters()
+                    ->numbers()
+                    ->symbols()
+                    ->uncompromised(),
+            ],
         ], [], [
             'registerName' => 'name',
             'registerEmail' => 'email',
@@ -322,8 +333,40 @@ new class extends Component
 
             <div>
                 <label class="block text-xs font-semibold text-slate-700 mb-1">Password</label>
-                <x-password-input wire:model="registerPassword" placeholder="At least 8 characters"
-                    class="px-3.5 py-2.5 rounded-xl border border-slate-200 text-sm focus:ring-2 focus:ring-amber-500 focus:outline-none" />
+                <div
+                    x-data="{
+                        password: '',
+                        meetsLength() { return [...this.password].length >= 8 },
+                        meetsCase() { return /(?=.*\p{Ll})(?=.*\p{Lu})/u.test(this.password) },
+                        meetsNumber() { return /\p{N}/u.test(this.password) },
+                        meetsSymbol() { return /[\p{Z}\p{S}\p{P}]/u.test(this.password) },
+                    }"
+                    x-on:input="password = $event.target.value"
+                >
+                    <x-password-input wire:model="registerPassword" placeholder="At least 8 characters"
+                        autocomplete="new-password"
+                        aria-describedby="register-password-requirements"
+                        class="px-3.5 py-2.5 rounded-xl border border-slate-200 text-sm focus:ring-2 focus:ring-amber-500 focus:outline-none" />
+                    <ul id="register-password-requirements" class="mt-2 space-y-1 text-xs">
+                        <li class="flex gap-2" :class="meetsLength() ? 'text-emerald-700' : 'text-red-600'">
+                            <span aria-hidden="true" x-text="meetsLength() ? '✓' : '×'"></span>
+                            <span>At least 8 characters</span>
+                        </li>
+                        <li class="flex gap-2" :class="meetsCase() ? 'text-emerald-700' : 'text-red-600'">
+                            <span aria-hidden="true" x-text="meetsCase() ? '✓' : '×'"></span>
+                            <span>Uppercase and lowercase letters</span>
+                        </li>
+                        <li class="flex gap-2" :class="meetsNumber() ? 'text-emerald-700' : 'text-red-600'">
+                            <span aria-hidden="true" x-text="meetsNumber() ? '✓' : '×'"></span>
+                            <span>At least one number</span>
+                        </li>
+                        <li class="flex gap-2" :class="meetsSymbol() ? 'text-emerald-700' : 'text-red-600'">
+                            <span aria-hidden="true" x-text="meetsSymbol() ? '✓' : '×'"></span>
+                            <span>At least one symbol</span>
+                        </li>
+                    </ul>
+                    <p class="mt-1 text-xs text-slate-500">We also check securely on submission that the password has not appeared in known data breaches.</p>
+                </div>
                 @error('registerPassword') <p class="text-red-500 text-xs mt-1">{{ $message }}</p> @enderror
             </div>
 

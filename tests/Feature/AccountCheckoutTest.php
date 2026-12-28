@@ -5,6 +5,7 @@ use App\Models\User;
 use App\Services\BusinessSubscriptionManager;
 use Illuminate\Foundation\Testing\RefreshDatabase;
 use Illuminate\Support\Facades\Hash;
+use Illuminate\Support\Facades\Http;
 use Livewire\Livewire;
 use Symfony\Component\HttpKernel\Exception\HttpException;
 
@@ -36,12 +37,15 @@ it('does not allow a guest to force a paid checkout', function () {
 it('resumes the selected plan after registering without starting checkout', function () {
     session()->put('pending_plan_selection', ['tier' => 'pro', 'cycle' => 'annual']);
     $this->mock(BusinessSubscriptionManager::class)->shouldNotReceive('createAccountCheckout');
+    Http::fake([
+        'api.pwnedpasswords.com/range/*' => Http::response(''),
+    ]);
 
     Livewire::test('auth-modal')
         ->set('registerName', 'New User')
         ->set('registerEmail', 'new@example.com')
-        ->set('registerPassword', 'password123')
-        ->set('registerPassword_confirmation', 'password123')
+        ->set('registerPassword', 'Aa1!bcde')
+        ->set('registerPassword_confirmation', 'Aa1!bcde')
         ->call('register')
         ->assertRedirect(route('verification.notice'));
 

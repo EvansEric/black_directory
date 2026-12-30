@@ -21,7 +21,7 @@ class BusinessSeeder extends Seeder
             $city = fake()->city();
             $state = fake()->randomElement($states);
 
-            Business::create([
+            $business = new Business([
                 'user_id' => $user->id,
                 'name' => fake()->unique()->company(),
                 'category' => fake()->randomElement($categories),
@@ -42,6 +42,7 @@ class BusinessSeeder extends Seeder
                 'tags' => fake()->words(3),
                 'free_parking' => fake()->boolean(),
             ]);
+            $business->forceFill(['is_seeded' => true])->save();
         }
     }
 }

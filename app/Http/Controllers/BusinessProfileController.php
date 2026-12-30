@@ -12,7 +12,7 @@ class BusinessProfileController extends Controller
 {
     public function __invoke(Request $request, Business $business, BusinessAnalytics $analytics): View|RedirectResponse
     {
-        abort_unless($business->is_verified || ! $business->is_claimed, 404);
+        abort_unless($business->isPubliclyVisible(), 404);
 
         if (ctype_digit(basename($request->path()))) {
             return redirect()->route('businesses.show', $business, 301);

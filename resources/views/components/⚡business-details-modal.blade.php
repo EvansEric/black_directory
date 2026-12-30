@@ -3,7 +3,6 @@
 use App\Models\Business;
 use App\Services\BusinessAnalytics;
 use App\Services\GoogleMapsEmbed;
-use Illuminate\Support\Facades\Auth;
 use Livewire\Attributes\On;
 use Livewire\Component;
 
@@ -14,7 +13,7 @@ new class extends Component
     #[On('open-business-details')]
     public function open(int $businessId, BusinessAnalytics $analytics): void
     {
-        $this->business = Business::query()->visibleTo(Auth::user())->findOrFail($businessId);
+        $this->business = Business::query()->publiclyVisible()->findOrFail($businessId);
         $analytics->record($this->business, 'profile_views', request());
 
         $this->dispatch('show-business-details');

@@ -65,7 +65,7 @@ new class extends Component
     #[Computed]
     public function businesses()
     {
-        $query = Business::query()->with('user.businesses')->visibleTo(Auth::user());
+        $query = Business::query()->with('user.businesses')->publiclyVisible();
 
         if ($this->collectionSlug !== '') {
             $collection = config('collections')[$this->collectionSlug] ?? null;
@@ -195,9 +195,7 @@ new class extends Component
                 'distance' => $business->distance_miles === null
                     ? null
                     : number_format((float) $business->distance_miles, 1).' mi away',
-                'profileUrl' => $business->is_verified || ! $business->is_claimed
-                    ? route('businesses.show', $business)
-                    : null,
+                'profileUrl' => route('businesses.show', $business),
             ])
             ->values()
             ->all();
@@ -306,7 +304,7 @@ new class extends Component
 
         /** @var User $user */
         $user = Auth::user();
-        $business = Business::query()->visibleTo($user)->findOrFail($businessId);
+        $business = Business::query()->publiclyVisible()->findOrFail($businessId);
         $changes = $user->savedBusinesses()->toggle($business->getKey());
         if ($changes['attached'] !== []) {
             $analytics->record($business, 'saves', request());
@@ -715,7 +713,7 @@ new class extends Component
                         <div>
                             <div class="flex justify-between items-start mb-2">
                                 <h3 class="font-bold text-slate-900 text-base group-hover:text-amber-600 transition-colors line-clamp-1">
-                                    @if ($business->is_verified || ! $business->is_claimed)
+                                    @if ($business->isPubliclyVisible())
                                         <a wire:navigate href="{{ route('businesses.show', $business) }}" @click.stop>{{ $business->name }}</a>
                                     @else
                                         {{ $business->name }}
@@ -813,7 +811,7 @@ new class extends Component
                         </div>
 
                         <div
-                            @if ($business->is_verified || ! $business->is_claimed)
+                            @if ($business->isPubliclyVisible())
                                 x-data="businessShare"
                                 data-business-share
                                 data-share-url="{{ route('businesses.show', $business) }}"
@@ -831,7 +829,7 @@ new class extends Component
                                     <span></span>
                                 @endif
                                 <div class="flex items-center gap-3">
-                                    @if ($business->is_verified || ! $business->is_claimed)
+                                    @if ($business->isPubliclyVisible())
                                         <button type="button" x-ref="shareButton" @click="open = !open" :aria-expanded="open" aria-label="Share {{ $business->name }}" class="inline-flex items-center gap-1 text-xs font-bold text-slate-600 hover:text-amber-700">
                                             <i class="fa-solid fa-share-nodes" aria-hidden="true"></i> Share
                                         </button>
@@ -844,7 +842,7 @@ new class extends Component
                                     @endif
                                 </div>
                             </div>
-                            @if ($business->is_verified || ! $business->is_claimed)
+                            @if ($business->isPubliclyVisible())
                                 <div x-show="open" x-cloak class="mt-3 space-y-3 rounded-xl bg-slate-50 p-3" aria-label="Sharing options for {{ $business->name }}">
                                     <div class="flex flex-wrap gap-2">
                                         <a href="https://www.facebook.com/sharer/sharer.php?u={{ rawurlencode(route('businesses.show', $business)) }}" target="_blank" rel="noopener noreferrer" class="rounded-lg border border-slate-200 bg-white px-3 py-2 text-xs font-semibold text-slate-700 hover:border-amber-400">

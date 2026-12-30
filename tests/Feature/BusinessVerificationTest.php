@@ -2,6 +2,7 @@
 
 use App\Models\Business;
 use App\Models\User;
+use Illuminate\Database\Eloquent\ModelNotFoundException;
 use Illuminate\Foundation\Testing\RefreshDatabase;
 use Livewire\Livewire;
 
@@ -15,17 +16,39 @@ function pendingListing(User $owner): Business
     ]);
 }
 
-it('hides unverified listings from the public but shows them to the owner and admins', function () {
+it('hides ordinary unverified listings in the directory for guests, owners, and admins', function () {
     $owner = User::factory()->create();
-    pendingListing($owner);
+    $pending = pendingListing($owner);
+    $unclaimed = Business::create([
+        'user_id' => User::factory()->create(['is_admin' => true])->id,
+        'name' => 'Unclaimed Shop', 'category' => 'Retail & Fashion',
+        'location' => 'Atlanta, GA', 'description' => 'x', 'is_claimed' => false,
+    ]);
 
+    Livewire::test('business-list')->assertDontSee('Pending Shop')->assertDontSee('Unclaimed Shop');
+    Livewire::actingAs(User::factory()->create())->test('business-list')->assertDontSee('Pending Shop')->assertDontSee('Unclaimed Shop');
+    Livewire::actingAs($owner)->test('business-list')->assertDontSee('Pending Shop')->assertDontSee('Unclaimed Shop');
+    Livewire::actingAs(User::factory()->create(['is_admin' => true]))->test('business-list')
+        ->assertDontSee('Pending Shop')->assertDontSee('Unclaimed Shop');
+
+    $this->actingAs($owner)->get(route('profile'))->assertSee('Pending Shop');
+    $this->get(route('businesses.show', $unclaimed))->assertNotFound();
+    $this->postJson(route('businesses.engagement', $unclaimed), ['metric' => 'call_clicks'])->assertNotFound();
+
+    $pending->update(['is_verified' => true]);
+    Livewire::test('business-list')->assertSee('Pending Shop')->assertDontSee('Unclaimed Shop');
+    $pending->update(['is_verified' => false]);
     Livewire::test('business-list')->assertDontSee('Pending Shop');
-    Livewire::actingAs(User::factory()->create())->test('business-list')->assertDontSee('Pending Shop');
-    Livewire::actingAs($owner)->test('business-list')
-        ->assertSee('Pending Shop')
-        ->assertDontSee('title="Upgrade subscription"', false)
-        ->assertDontSee('title="View listing plans"', false);
-    Livewire::actingAs(User::factory()->create(['is_admin' => true]))->test('business-list')->assertSee('Pending Shop');
+});
+
+it('prevents opening or saving an unverified listing through directory actions', function () {
+    $business = pendingListing(User::factory()->create());
+    $viewer = User::factory()->create();
+
+    expect(fn () => Livewire::actingAs($viewer)->test('business-details-modal')
+        ->call('open', $business->id))->toThrow(ModelNotFoundException::class);
+    expect(fn () => Livewire::actingAs($viewer)->test('business-list')
+        ->call('toggleSaved', $business->id))->toThrow(ModelNotFoundException::class);
 });
 
 it('disables paid plans until the selected business is verified', function () {

@@ -50,7 +50,7 @@ class SeoMetadata
             }
         }
 
-        if ($business instanceof Business && ($business->is_verified || (! $business->is_claimed && $request->routeIs('businesses.show'))) && $request->routeIs('businesses.show', 'reviews.index', 'business.link')) {
+        if ($business instanceof Business && $business->isPubliclyVisible() && $request->routeIs('businesses.show', 'reviews.index', 'business.link')) {
             $public = true;
             $type = 'business.business';
             $description = Str::limit(app(BusinessDescription::class)->plainText($business), 155);

@@ -123,7 +123,7 @@ class HoustonCommunityBusinessesSeeder extends Seeder
 
         DB::transaction(function () use ($businesses, $custodian): void {
             foreach ($businesses as $business) {
-                Business::query()->firstOrCreate(
+                $listing = Business::query()->firstOrNew(
                     ['name' => $business['name'], 'city' => 'Houston', 'state' => 'TX'],
                     [
                         ...$business,
@@ -135,6 +135,9 @@ class HoustonCommunityBusinessesSeeder extends Seeder
                         'featured' => false,
                     ],
                 );
+                if (! $listing->exists || ($listing->user_id === $custodian->id && ! $listing->is_claimed)) {
+                    $listing->forceFill(['is_seeded' => true])->save();
+                }
             }
         });
     }

@@ -290,6 +290,11 @@ it('allows insurance businesses to be listed and filtered by category', function
     expect($business->category)->toBe('Insurance');
 
     Livewire::test('business-list')
+        ->call('selectCategory', 'Insurance')
+        ->assertDontSee('Neighborhood Insurance');
+
+    $business->update(['is_verified' => true]);
+    Livewire::test('business-list')
         ->assertSee('Insurance')
         ->call('selectCategory', 'Insurance')
         ->assertSee('Neighborhood Insurance')

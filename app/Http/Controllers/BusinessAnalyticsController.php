@@ -27,7 +27,7 @@ class BusinessAnalyticsController extends Controller
 
     public function store(Request $request, Business $business, BusinessAnalytics $analytics): Response
     {
-        abort_unless($business->is_verified || ! $business->is_claimed, 404);
+        abort_unless($business->isPubliclyVisible(), 404);
         $data = $request->validate([
             'metric' => ['required', Rule::in(['website_clicks', 'call_clicks'])],
         ]);

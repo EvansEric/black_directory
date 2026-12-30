@@ -31,7 +31,7 @@ class extends Component {};
 
                 <section>
                     <h2 class="mb-2 text-lg font-bold text-slate-900">Listing review and verification</h2>
-                    <p>Business submissions are reviewed before they appear publicly. A listing must be verified before its owner can start a paid plan.</p>
+                    <p>Business submissions are reviewed before they appear publicly. Directory-seeded listings may appear before verification. A listing must be verified before its owner can start a paid plan.</p>
                 </section>
 
                 <section>

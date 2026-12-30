@@ -219,6 +219,7 @@ it('escapes business content in metadata and JSON while preserving paid feature 
 it('serves valid discoverable sitemaps containing only public verified listings', function () {
     $verified = seoBusiness();
     $pending = seoBusiness(['is_verified' => false]);
+    $unclaimed = seoBusiness(['is_claimed' => false]);
 
     $this->get('/robots.txt')->assertOk()
         ->assertHeader('Content-Type', 'text/plain; charset=UTF-8')
@@ -242,7 +243,8 @@ it('serves valid discoverable sitemaps containing only public verified listings'
     $urls = simplexml_load_string($response->getContent());
     expect($urls->url)->toHaveCount(1)
         ->and((string) $urls->url[0]->loc)->toBe(route('businesses.show', $verified));
-    $response->assertDontSee(route('businesses.show', $pending));
+    $response->assertDontSee(route('businesses.show', $pending))
+        ->assertDontSee(route('businesses.show', $unclaimed));
 
     $this->get(route('sitemap.businesses', 2))->assertNotFound();
     $this->get('/sitemaps/businesses/0.xml')->assertNotFound();

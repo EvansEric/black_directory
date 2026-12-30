@@ -12,7 +12,7 @@ class SitemapController extends Controller
     public function index(): Response
     {
         $entries = [['loc' => route('sitemap.pages')]];
-        $pages = (int) ceil(Business::query()->where(fn ($query) => $query->where('is_verified', true)->orWhere('is_claimed', false))->count() / self::PAGE_SIZE);
+        $pages = (int) ceil(Business::query()->publiclyVisible()->count() / self::PAGE_SIZE);
 
         for ($page = 1; $page <= $pages; $page++) {
             $entries[] = ['loc' => route('sitemap.businesses', $page)];
@@ -47,7 +47,7 @@ class SitemapController extends Controller
     {
         abort_if($page < 1, 404);
 
-        $businesses = Business::query()->where(fn ($query) => $query->where('is_verified', true)->orWhere('is_claimed', false))->with('user')->orderBy('id')
+        $businesses = Business::query()->publiclyVisible()->with('user')->orderBy('id')
             ->forPage($page, self::PAGE_SIZE)
             ->get([
                 'id',

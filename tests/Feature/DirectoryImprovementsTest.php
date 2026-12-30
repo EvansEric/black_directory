@@ -93,13 +93,14 @@ it('hides small counts and empty ratings but displays a real rating', function (
     Livewire::test('business-list')->assertSee('Showing 6 of 25 businesses')->assertDontSee('Explore Verified Local Businesses');
 });
 
-it('shows unclaimed listings without verified badges and only transfers after administrator approval', function () {
+it('hides unclaimed listings until an administrator approves a direct claim', function () {
     $seed = directoryBusiness(['is_claimed' => false, 'is_verified' => true]);
     $claimant = User::factory()->create();
     $admin = User::factory()->create(['is_admin' => true]);
     expect($seed->fresh()->is_verified)->toBeFalse();
-    Livewire::test('business-list')->assertSee($seed->name)->assertDontSee('Verified Black-Owned');
-    $this->get(route('businesses.show', $seed))->assertOk()->assertSee('Own this business?')->assertSee(route('businesses.claim.create', $seed));
+    Livewire::test('business-list')->assertDontSee($seed->name);
+    $this->get(route('businesses.show', $seed))->assertNotFound();
+    $this->get(route('businesses.claim.create', $seed))->assertOk();
     $this->actingAs($claimant)->post(route('businesses.claim.store', $seed), ['message' => 'I own and operate this local business.'])->assertRedirect();
     $claim = BusinessClaim::query()->firstOrFail();
     expect($seed->fresh()->user_id)->not->toBe($claimant->id);
@@ -109,20 +110,21 @@ it('shows unclaimed listings without verified badges and only transfers after ad
         ->and($seed->fresh()->is_claimed)->toBeTrue()
         ->and($seed->fresh()->is_verified)->toBeTrue()
         ->and($claim->fresh()->status)->toBe('approved');
+    Livewire::test('business-list')->assertSee($seed->name);
+    $this->get(route('businesses.show', $seed))->assertOk();
     $this->get(route('businesses.claim.create', $seed))->assertNotFound();
 });
 
-it('uses the public profile and direct website for unclaimed admin-seeded listings', function () {
+it('excludes unclaimed admin-seeded listings from profiles and sitemaps', function () {
     $seed = directoryBusiness([
         'user_id' => User::factory()->create(['is_admin' => true])->id,
         'is_claimed' => false,
         'custom_slug' => 'seeded-custom-link',
         'website' => 'https://example.test',
     ]);
-    $this->get(route('businesses.show', $seed))->assertOk()
-        ->assertSee('<link rel="canonical" href="'.route('businesses.show', $seed).'">', false)
-        ->assertSee('href="https://example.test"', false);
-    $this->get(route('sitemap.businesses', 1))->assertSee(route('businesses.show', $seed))->assertDontSee(route('business.link', $seed->custom_slug));
+    $this->get(route('businesses.show', $seed))->assertNotFound();
+    $this->get(route('sitemap.index'))->assertDontSee(route('sitemap.businesses', 1));
+    $this->get(route('sitemap.businesses', 1))->assertNotFound();
 });
 
 it('offers share links for public listings but not pending private listings', function () {
@@ -133,11 +135,11 @@ it('offers share links for public listings but not pending private listings', fu
 
     Livewire::actingAs($owner)->test('business-list')
         ->assertSeeHtml('data-share-url="'.route('businesses.show', $verified).'"')
-        ->assertSeeHtml('data-share-url="'.route('businesses.show', $unclaimed).'"')
+        ->assertDontSeeHtml('data-share-url="'.route('businesses.show', $unclaimed).'"')
         ->assertSeeHtml('https://www.facebook.com/sharer/sharer.php?u='.rawurlencode(route('businesses.show', $verified)))
         ->assertSee('Share to apps')
         ->assertSee('Copy link')
-        ->assertSee($pending->name)
+        ->assertDontSee($pending->name)
         ->assertDontSeeHtml('data-share-url="'.route('businesses.show', $pending).'"');
 });
 

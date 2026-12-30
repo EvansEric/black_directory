@@ -8,6 +8,7 @@ it('explains listing verification, renewal, cancellation, and verification remov
     $this->get(route('listing-disclosure'))
         ->assertOk()
         ->assertSee('Listing and subscription disclosure')
+        ->assertSee('Directory-seeded listings may appear before verification.')
         ->assertSee('A listing must be verified before its owner can start a paid plan.')
         ->assertSee('renew on the selected monthly or annual billing cycle until canceled')
         ->assertSee('selecting the Free plan')

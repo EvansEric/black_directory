@@ -121,6 +121,11 @@ class Business extends Model
 
         // The combined "City, ST" label stays in sync for search and display.
         static::saving(function (self $business): void {
+            if ($business->exists && $business->is_seeded && (
+                $business->isDirty('user_id') || ($business->isDirty('is_claimed') && $business->is_claimed)
+            )) {
+                $business->is_seeded = false;
+            }
             if ($business->is_claimed === false) {
                 $business->is_verified = false;
             }
@@ -173,6 +178,7 @@ class Business extends Model
         'has_rich_description' => 'boolean',
         'is_verified' => 'boolean',
         'is_claimed' => 'boolean',
+        'is_seeded' => 'boolean',
         'free_parking' => 'boolean',
         'insurance_types' => 'array',
         'latitude' => 'float',
@@ -602,24 +608,19 @@ class Business extends Model
     }
 
     /**
-     * Claimed, unverified listings are only visible to their owner and admins.
-     *
      * @param  Builder<Business>  $query
      * @return Builder<Business>
      */
-    public function scopeVisibleTo(Builder $query, ?User $user): Builder
+    public function scopePubliclyVisible(Builder $query): Builder
     {
-        if ($user?->is_admin) {
-            return $query;
-        }
+        return $query->where(fn (Builder $query) => $query
+            ->where('businesses.is_verified', true)
+            ->orWhere('businesses.is_seeded', true));
+    }
 
-        return $query->where(function ($q) use ($user) {
-            $q->where('businesses.is_verified', true)->orWhere('businesses.is_claimed', false);
-
-            if ($user) {
-                $q->orWhere('businesses.user_id', $user->id);
-            }
-        });
+    public function isPubliclyVisible(): bool
+    {
+        return $this->is_verified || $this->is_seeded;
     }
 
     /**

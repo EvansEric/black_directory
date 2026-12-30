@@ -17,7 +17,7 @@
         "laravel/tinker": "^3.0",
         "league/flysystem-aws-s3-v3": "^3.0",
         "livewire/blaze": "^1.0",
-        "livewire/livewire": "^4.1",
+        "livewire/livewire": "^4.4.14",
         "pragmarx/google2fa": "^9.0",
         "socialiteproviders/manager": "*",
         "symfony/http-client": "^7.4",

@@ -6,6 +6,7 @@ use App\Services\BusinessAnalytics;
 use App\Services\BusinessDeletionService;
 use App\Services\Geocoder;
 use Illuminate\Support\Facades\Auth;
+use Illuminate\Support\Str;
 use Livewire\Attributes\Computed;
 use Livewire\Attributes\On;
 use Livewire\Attributes\Locked;
@@ -17,8 +18,22 @@ new class extends Component
 {
     use WithPagination;
 
+    public function mount(?string $category = null, ?string $location = null): void
+    {
+        if ($category !== null && in_array($category, ['All', ...Business::CATEGORIES], true)) {
+            $this->category = $category;
+        }
+
+        if ($location !== null) {
+            $this->location = mb_substr(trim($location), 0, 100);
+        }
+    }
+
     #[Locked]
     public string $collectionSlug = '';
+
+    #[Locked]
+    public string $landingCity = '';
 
     #[Url]
     public string $search = '';
@@ -337,6 +352,36 @@ new class extends Component
 
     public function selectCategory(string $category): void
     {
+        abort_unless(in_array($category, ['All', ...Business::CATEGORIES], true), 422);
+
+        if ($this->landingCity !== '') {
+            $filters = array_filter([
+                'search' => $this->search !== '' ? $this->search : null,
+                'sortVal' => $this->sortVal !== 'featured' ? $this->sortVal : null,
+                'miles' => $this->distance !== 'any' ? $this->distance : null,
+                'saved' => $this->savedOnly ? 1 : null,
+                'perk' => $this->hasPerk ? 1 : null,
+                'video' => $this->hasVideo ? 1 : null,
+                'view' => $this->displayMode !== 'list' ? $this->displayMode : null,
+            ], fn (mixed $value): bool => $value !== null);
+
+            if ($category !== 'All' && trim($this->location) === $this->landingCity) {
+                $this->redirect(route('directory.landing', [
+                    'category' => Str::slug($category),
+                    'city' => Str::slug($this->landingCity),
+                    ...$filters,
+                ]), navigate: true);
+            } else {
+                $this->redirect(route('home', [
+                    ...$filters,
+                    ...($category !== 'All' ? ['category' => $category] : []),
+                    ...(trim($this->location) !== '' ? ['location' => $this->location] : []),
+                ]), navigate: true);
+            }
+
+            return;
+        }
+
         $this->category = $category;
         $this->parking = 'any';
         $this->insuranceType = 'any';
@@ -345,6 +390,12 @@ new class extends Component
 
     public function resetFilters(): void
     {
+        if ($this->landingCity !== '') {
+            $this->redirect(route('home'), navigate: true);
+
+            return;
+        }
+
         $this->reset(['search', 'location', 'category', 'sortVal', 'parking', 'insuranceType', 'distance', 'savedOnly', 'hasPerk', 'hasVideo']);
         $this->resetPage();
         $this->dispatch('saved-filter-changed', active: false);

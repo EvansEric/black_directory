@@ -13,6 +13,7 @@ use App\Http\Controllers\BusinessPromoQrController;
 use App\Http\Controllers\BusinessVCardController;
 use App\Http\Controllers\CollectionController;
 use App\Http\Controllers\CustomPagePreviewController;
+use App\Http\Controllers\DirectoryLandingController;
 use App\Http\Controllers\GoogleAuthController;
 use App\Http\Controllers\PasswordResetController;
 use App\Http\Controllers\PlacesAutocompleteController;
@@ -28,6 +29,10 @@ Route::livewire('/', 'pages::home')->name('home');
 Route::livewire('/pricing', 'pages::pricing')->name('pricing');
 Route::livewire('/mission', 'pages::mission')->name('mission');
 Route::get('/collections/{slug}', CollectionController::class)->name('collections.show');
+Route::get('/directory/{category}/{city}', DirectoryLandingController::class)
+    ->where('category', '[a-z0-9-]+')
+    ->where('city', '[a-z0-9-]+')
+    ->name('directory.landing');
 Route::livewire('/listing-disclosure', 'pages::listing-disclosure')->name('listing-disclosure');
 Route::get('/robots.txt', [SitemapController::class, 'robots'])->name('robots');
 Route::get('/sitemap.xml', [SitemapController::class, 'index'])->name('sitemap.index');

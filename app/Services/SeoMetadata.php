@@ -50,6 +50,27 @@ class SeoMetadata
             }
         }
 
+        if ($request->routeIs('directory.landing')) {
+            $category = collect(Business::CATEGORIES)
+                ->first(fn (string $value): bool => Str::slug($value) === (string) $request->route('category'));
+            $city = $this->landingCity((string) $request->route('city'));
+
+            if ($category !== null && $city !== null) {
+                $public = true;
+                $title = "Black-Owned {$category} in {$city} | Noir Directory";
+                $description = "Discover verified and seeded Black-owned {$category} businesses in {$city} on Noir Directory.";
+                $schema['@graph'][] = [
+                    '@type' => 'BreadcrumbList',
+                    '@id' => $request->url().'#breadcrumb',
+                    'itemListElement' => [
+                        ['@type' => 'ListItem', 'position' => 1, 'name' => config('seo.name'), 'item' => route('home')],
+                        ['@type' => 'ListItem', 'position' => 2, 'name' => $category, 'item' => route('home', ['category' => $category])],
+                        ['@type' => 'ListItem', 'position' => 3, 'name' => "{$category} in {$city}", 'item' => $request->url()],
+                    ],
+                ];
+            }
+        }
+
         if ($business instanceof Business && $business->isPubliclyVisible() && $request->routeIs('businesses.show', 'reviews.index', 'business.link')) {
             $public = true;
             $type = 'business.business';
@@ -110,7 +131,7 @@ class SeoMetadata
             $schema['@graph']
         );
 
-        $filtered = $request->routeIs('home', 'collections.show') && $request->hasAny([
+        $filtered = $request->routeIs('home', 'collections.show', 'directory.landing') && $request->hasAny([
             'search', 'location', 'category', 'sortVal', 'parking', 'miles', 'insurance', 'saved', 'perk', 'video',
         ]);
 
@@ -185,6 +206,18 @@ class SeoMetadata
         }
 
         return $schema;
+    }
+
+    private function landingCity(string $citySlug): ?string
+    {
+        return Business::query()
+            ->publiclyVisible()
+            ->whereNotNull('city')
+            ->where('city', '!=', '')
+            ->get(['city'])
+            ->pluck('city')
+            ->unique()
+            ->first(fn (string $value): bool => Str::slug($value) === $citySlug);
     }
 
     /** @return array<string, mixed> */

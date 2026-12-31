@@ -72,6 +72,7 @@ class extends Component
             @forelse ($this->businesses as $business)
                 @php
                     $completeness = app(ListingCompleteness::class)->evaluate($business);
+                    $completenessActions = app(ListingCompleteness::class)->nextActions($business);
                 @endphp
                 <article
                     wire:key="profile-business-{{ $business->id }}"
@@ -104,8 +105,22 @@ class extends Component
                                 <div class="mt-1 h-1.5 w-48 overflow-hidden rounded-full bg-slate-100">
                                     <div class="h-full rounded-full bg-amber-500" style="width: {{ $completeness['score'] }}%"></div>
                                 </div>
-                                @if ($completeness['missing'])
-                                    <p class="mt-1 max-w-md text-[11px] text-slate-500">Next: {{ implode(', ', array_slice($completeness['missing'], 0, 3)) }}</p>
+                                @if ($completenessActions)
+                                    <div class="mt-2 flex flex-wrap gap-1.5" aria-label="Suggested listing improvements">
+                                        @foreach ($completenessActions as $action)
+                                            <button
+                                                type="button"
+                                                x-data
+                                                @click="$dispatch('edit-business', { businessId: {{ $business->id }} })"
+                                                class="rounded-full border border-amber-200 bg-amber-50 px-2 py-1 text-[10px] font-bold text-amber-800 transition hover:border-amber-400 hover:bg-amber-100"
+                                                data-completeness-action="{{ $action['field'] }}"
+                                            >
+                                                {{ $action['label'] }}
+                                            </button>
+                                        @endforeach
+                                    </div>
+                                @else
+                                    <p class="mt-2 text-[11px] font-bold text-emerald-700">Your listing is complete.</p>
                                 @endif
                             </div>
                             @if ($business->subscription_status === 'local_trial' && $business->subscription_ends_at?->isFuture())

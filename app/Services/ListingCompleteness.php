@@ -36,4 +36,27 @@ class ListingCompleteness
 
         return compact('score', 'missing', 'complete');
     }
+
+    /** @return list<array{label:string,field:string}> */
+    public function nextActions(Business $business): array
+    {
+        $evaluation = $this->evaluate($business);
+        $actions = [
+            'Business image' => ['label' => 'Add a business image', 'field' => 'image'],
+            'Description' => ['label' => 'Write a business description', 'field' => 'description'],
+            'Phone number' => ['label' => 'Add a phone number', 'field' => 'phone'],
+            'Website or custom link' => ['label' => 'Add a website or custom link', 'field' => 'website'],
+            'Address' => ['label' => 'Complete the address', 'field' => 'address'],
+            'Map location' => ['label' => 'Pin the map location', 'field' => 'address'],
+            'Category' => ['label' => 'Choose a category', 'field' => 'category'],
+            'Social link' => ['label' => 'Add a social link', 'field' => 'social'],
+            'Video spotlight' => ['label' => 'Add a video spotlight', 'field' => 'video'],
+            'Community perk' => ['label' => 'Create a community perk', 'field' => 'perk'],
+        ];
+
+        return array_values(array_map(
+            fn (string $label): array => $actions[$label],
+            array_slice($evaluation['missing'], 0, 3),
+        ));
+    }
 }

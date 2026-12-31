@@ -236,7 +236,7 @@ it('serves valid discoverable sitemaps containing only public verified listings'
 
     $response = $this->get(route('sitemap.pages'))->assertOk();
     $pages = simplexml_load_string($response->getContent());
-    expect($pages->url)->toHaveCount(count(config('seo.pages')) + count(config('collections')));
+    expect($pages->url)->toHaveCount(count(config('seo.pages')) + count(config('collections')) + 1);
     $response->assertDontSee('/profile')->assertDontSee('/admin/');
 
     $response = $this->get(route('sitemap.businesses', 1))->assertOk();

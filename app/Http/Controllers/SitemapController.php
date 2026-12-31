@@ -4,6 +4,7 @@ namespace App\Http\Controllers;
 
 use App\Models\Business;
 use Illuminate\Http\Response;
+use Illuminate\Support\Str;
 
 class SitemapController extends Controller
 {
@@ -35,6 +36,21 @@ class SitemapController extends Controller
         }
         foreach (array_keys(config('collections')) as $slug) {
             $entries[] = ['loc' => route('collections.show', $slug)];
+        }
+
+        $landings = Business::query()
+            ->publiclyVisible()
+            ->whereNotNull('city')
+            ->where('city', '!=', '')
+            ->whereNotNull('category')
+            ->get(['city', 'category'])
+            ->unique(fn (Business $business): string => Str::slug($business->city).'|'.Str::slug($business->category));
+
+        foreach ($landings as $business) {
+            $entries[] = ['loc' => route('directory.landing', [
+                'category' => Str::slug($business->category),
+                'city' => Str::slug($business->city),
+            ])];
         }
 
         return response()->view('seo.sitemap', [

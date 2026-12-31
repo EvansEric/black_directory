@@ -10,6 +10,7 @@ use App\Http\Controllers\BusinessClaimController;
 use App\Http\Controllers\BusinessLinkController;
 use App\Http\Controllers\BusinessProfileController;
 use App\Http\Controllers\BusinessPromoQrController;
+use App\Http\Controllers\BusinessReverificationController;
 use App\Http\Controllers\BusinessVCardController;
 use App\Http\Controllers\CollectionController;
 use App\Http\Controllers\CustomPagePreviewController;
@@ -79,6 +80,8 @@ Route::middleware('admin')->prefix('admin')->name('admin.')->group(function () {
 });
 
 Route::middleware('auth')->group(function () {
+    Route::post('/businesses/{business}/reverification', BusinessReverificationController::class)
+        ->middleware('throttle:5,60')->name('businesses.reverification');
     Route::get('/businesses/{business}/analytics', [BusinessAnalyticsController::class, 'show'])
         ->name('businesses.analytics');
     Route::post('/businesses/{business}/claim', [BusinessClaimController::class, 'store'])

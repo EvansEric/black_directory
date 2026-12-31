@@ -125,7 +125,11 @@ test('subscription checkout and cancellation routes work', function () {
         ->assertSee('$4.99')
         ->assertSee('$47.90/year')
         ->assertSee('$9.99')
-        ->assertSee('$95.90/year');
+        ->assertSee('$95.90/year')
+        ->assertSee('Save $11.98 per year')
+        ->assertSee('Save $23.98 per year')
+        ->assertSee('Example listing treatment')
+        ->assertSee('Your final price is shown at checkout.');
 
     // Checkout must not grant access when Stripe is not configured.
     config(['services.stripe.prices.pro.monthly' => null]);

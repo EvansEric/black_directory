@@ -182,20 +182,31 @@ it('reports exactly the last thirty calendar days for the requested business', f
         ]);
 });
 
-it('does not collect engagement without Pro access or delete historical totals on expiry', function () {
+it('collects consented engagement without Pro access and preserves historical totals on expiry', function () {
     $business = analyticsBusiness(['subscription_tier' => 'standard']);
     $this->get(route('businesses.show', $business))->assertOk();
     $this->postJson(route('businesses.engagement', $business), ['metric' => 'website_clicks'])->assertNoContent();
-    $this->assertDatabaseCount('business_analytics', 0);
+    $this->assertDatabaseHas('business_analytics', ['business_id' => $business->id, 'profile_views' => 1, 'website_clicks' => 1]);
 
     $business->update(['subscription_tier' => 'pro']);
     $this->postJson(route('businesses.engagement', $business), ['metric' => 'website_clicks'])->assertNoContent();
     $business->update(['subscription_status' => 'canceled', 'subscription_ends_at' => now()->subDay()]);
     $this->postJson(route('businesses.engagement', $business), ['metric' => 'website_clicks'])->assertUnprocessable();
-    $this->assertDatabaseHas('business_analytics', ['business_id' => $business->id, 'website_clicks' => 1]);
+    $this->assertDatabaseHas('business_analytics', ['business_id' => $business->id, 'website_clicks' => 2]);
 
     $business->delete();
     $this->assertDatabaseCount('business_analytics', 0);
+});
+
+it('shows owners a real free-plan preview without exposing pro analytics', function () {
+    $business = analyticsBusiness(['subscription_tier' => 'free']);
+    $this->get(route('businesses.show', $business))->assertOk();
+    $this->actingAs($business->user)->get(route('profile'))
+        ->assertOk()
+        ->assertSee('Analytics preview: 1 profile views in the last 30 days')
+        ->assertSee('Only visitors who allow analytics are counted')
+        ->assertSee('Explore Pro analytics');
+    $this->get(route('businesses.analytics', $business))->assertForbidden();
 });
 
 it('tracks redirected website visits for secondary listings on a Pro owners account', function () {

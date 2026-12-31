@@ -28,7 +28,7 @@
         @if (array_sum($totals) === 0)
             <section class="mt-6 rounded-2xl border border-dashed border-slate-300 bg-white p-6">
                 <h2 class="font-bold text-slate-900">Your analytics start here</h2>
-                <p class="mt-2 text-sm leading-relaxed text-slate-600">No engagement has been recorded in this period yet. Share your profile link to help visitors discover your business. Tracking begins with this feature while your verified listing has Pro access; earlier activity is not backfilled.</p>
+                <p class="mt-2 text-sm leading-relaxed text-slate-600">No engagement has been recorded in this period yet. Share your profile link to help visitors discover your business. Earlier activity is not backfilled.</p>
                 <a wire:navigate href="{{ route('businesses.show', $business) }}" class="mt-4 inline-block text-sm font-bold text-amber-700 hover:underline">View your public profile</a>
             </section>
         @endif

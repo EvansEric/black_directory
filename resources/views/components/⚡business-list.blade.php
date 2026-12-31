@@ -5,6 +5,7 @@ use App\Models\User;
 use App\Services\BusinessAnalytics;
 use App\Services\BusinessDeletionService;
 use App\Services\Geocoder;
+use Illuminate\Database\Eloquent\Builder;
 use Illuminate\Support\Facades\Auth;
 use Illuminate\Support\Str;
 use Livewire\Attributes\Computed;
@@ -58,6 +59,10 @@ new class extends Component
 
     public ?float $userLng = null;
 
+    /** @var array{south: float, west: float, north: float, east: float}|null */
+    #[Locked]
+    public ?array $mapBounds = null;
+
     public const DISTANCES = [5, 10, 25, 50, 100];
 
     #[Url(as: 'insurance')]
@@ -79,6 +84,18 @@ new class extends Component
 
     #[Computed]
     public function businesses()
+    {
+        $query = $this->filteredBusinesses()->withCount('reviews')->withAvg('reviews', 'rating');
+
+        if ($this->searchCenter() && in_array($this->sortVal, ['featured', 'nearest'], true)) {
+            return $query->orderedByDistance()->paginate(6);
+        }
+
+        return $query->orderedByTier($this->sortVal)->paginate(6);
+    }
+
+    /** @return Builder<Business> */
+    private function filteredBusinesses(): Builder
     {
         $query = Business::query()->with('user.businesses')->publiclyVisible();
 
@@ -182,15 +199,20 @@ new class extends Component
             $query->nearby($center['latitude'], $center['longitude'], $this->radius());
         }
 
-        $query->withCount('reviews')->withAvg('reviews', 'rating');
-
-        if ($center && in_array($this->sortVal, ['featured', 'nearest'], true)) {
-            $query->orderedByDistance();
-
-            return $query->paginate(6);
+        if ($this->displayMode === 'map' && $this->mapBounds !== null) {
+            $bounds = $this->mapBounds;
+            $query->whereBetween('businesses.latitude', [$bounds['south'], $bounds['north']])
+                ->where(function (Builder $query) use ($bounds): void {
+                    if ($bounds['west'] <= $bounds['east']) {
+                        $query->whereBetween('businesses.longitude', [$bounds['west'], $bounds['east']]);
+                    } else {
+                        $query->where('businesses.longitude', '>=', $bounds['west'])
+                            ->orWhere('businesses.longitude', '<=', $bounds['east']);
+                    }
+                });
         }
 
-        return $query->orderedByTier($this->sortVal)->paginate(6);
+        return $query;
     }
 
     /**
@@ -199,8 +221,11 @@ new class extends Component
     #[Computed]
     public function mapMarkers(): array
     {
-        return $this->businesses->getCollection()
-            ->filter(fn (Business $business): bool => $business->latitude !== null && $business->longitude !== null)
+        $query = $this->filteredBusinesses()
+            ->whereNotNull('businesses.latitude')
+            ->whereNotNull('businesses.longitude');
+
+        return $query->orderBy('businesses.id')->limit(251)->get()
             ->map(fn (Business $business): array => [
                 'name' => $business->name,
                 'category' => $business->category,
@@ -214,6 +239,17 @@ new class extends Component
             ])
             ->values()
             ->all();
+    }
+
+    public function setMapBounds(float $south, float $west, float $north, float $east): void
+    {
+        abort_unless(is_finite($south) && is_finite($west) && is_finite($north) && is_finite($east)
+            && $south >= -90 && $north <= 90 && $south <= $north
+            && $west >= -180 && $west <= 180 && $east >= -180 && $east <= 180, 422);
+
+        $this->mapBounds = compact('south', 'west', 'north', 'east');
+        $this->resetPage();
+        unset($this->mapMarkers, $this->businesses);
     }
 
     public function showList(): void
@@ -568,7 +604,7 @@ new class extends Component
         </div>
     @endif
 
-    @if ($this->businesses->count() > 0)
+    @if ($this->businesses->count() > 0 || $displayMode === 'map')
         <div class="mb-4 flex justify-end" role="group" aria-label="Directory view">
             <button
                 type="button"
@@ -594,16 +630,16 @@ new class extends Component
     @endif
 
     {{-- Directory Grid --}}
-    @if ($this->businesses->count() > 0)
+    @if ($this->businesses->count() > 0 || $displayMode === 'map')
+        <div class="{{ $displayMode === 'map' ? 'grid items-start gap-6 lg:grid-cols-2' : '' }}">
         @if ($displayMode === 'map')
-            @if (count($this->mapMarkers) > 0)
                 <template x-if="$store.cookieConsent.media">
                     <section
                         x-data="directoryMap"
                         data-directory-map
-                        data-map-marker-count="{{ count($this->mapMarkers) }}"
-                        data-map-markers="{{ json_encode($this->mapMarkers, JSON_HEX_TAG | JSON_HEX_APOS | JSON_HEX_AMP | JSON_HEX_QUOT) }}"
-                        aria-label="Map of businesses on this page"
+                        data-map-marker-count="{{ min(count($this->mapMarkers), 250) }}"
+                        data-map-markers="{{ json_encode(array_slice($this->mapMarkers, 0, 250), JSON_HEX_TAG | JSON_HEX_APOS | JSON_HEX_AMP | JSON_HEX_QUOT) }}"
+                        aria-label="Map of matching businesses"
                         class="overflow-hidden rounded-2xl border border-slate-200 bg-white shadow-sm"
                     >
                         <div
@@ -614,21 +650,22 @@ new class extends Component
                             aria-label="Interactive business map"
                         ></div>
                         <p class="border-t border-slate-100 px-4 py-2 text-xs text-slate-500">
-                            Map shows businesses with saved locations on this results page. Map tiles © OpenStreetMap contributors.
+                            Move the map to search this area. Showing up to 250 matching businesses with saved locations.
+                            @if (count($this->mapMarkers) > 250) Zoom in to see more results. @endif
+                            Map tiles © OpenStreetMap contributors.
                         </p>
                     </section>
                 </template>
                 <x-external-media-consent />
-            @else
-                <div class="rounded-2xl border border-dashed border-slate-300 bg-white px-6 py-12 text-center" data-directory-map-empty>
-                    <i class="fa-solid fa-map-location-dot mb-3 text-2xl text-amber-600" aria-hidden="true"></i>
-                    <h3 class="font-bold text-slate-800">No mappable businesses on this page</h3>
-                    <p class="mt-1 text-sm text-slate-500">These listings don't have saved map coordinates yet. Try another results page or switch back to the list.</p>
-                    <button type="button" wire:click="showList" class="mt-4 rounded-lg bg-slate-900 px-4 py-2 text-xs font-semibold text-white hover:bg-slate-800">Return to list</button>
-                </div>
+        @endif
+        <div>
+            @if ($displayMode === 'map')
+                <p class="mb-3 text-xs text-slate-500">The list shows results in the visible map area.</p>
             @endif
-        @else
-            <div class="grid grid-cols-1 gap-4 md:grid-cols-2 lg:grid-cols-3" wire:loading.class="opacity-50">
+            @if ($this->businesses->isEmpty())
+                <p class="rounded-xl border border-slate-200 bg-white p-5 text-sm text-slate-600">No matching businesses in this area. Move the map or adjust your filters.</p>
+            @endif
+            <div class="grid grid-cols-1 gap-4 {{ $displayMode === 'map' ? '' : 'md:grid-cols-2 lg:grid-cols-3' }}" wire:loading.class="opacity-50">
                 @foreach ($this->businesses as $business)
                 <div
                     wire:key="business-{{ $business->id }}"
@@ -874,7 +911,9 @@ new class extends Component
                             class="border-t border-slate-100 pt-3"
                         >
                             <div class="flex items-center justify-between gap-2">
-                                @if ($business->is_claimed && $business->is_verified)
+                                @if ($business->is_claimed && $business->verificationExpired())
+                                    <span class="text-xs text-amber-700">Re-verification due</span>
+                                @elseif ($business->is_claimed && $business->is_verified)
                                     <span class="text-xs text-slate-400">Verified Black-Owned</span>
                                 @else
                                     <span></span>
@@ -916,8 +955,6 @@ new class extends Component
                 </div>
                 @endforeach
             </div>
-        @endif
-
         @if ($this->businesses->hasPages())
             <nav class="mt-6 flex justify-center" aria-label="Business directory pagination">
                 <div class="inline-flex items-center gap-3">
@@ -950,6 +987,8 @@ new class extends Component
                 </div>
             </nav>
         @endif
+        </div>
+        </div>
     @else
         <div class="text-center py-16 bg-white rounded-3xl border border-dashed border-slate-300">
             <div class="w-16 h-16 bg-amber-50 text-amber-600 rounded-full flex items-center justify-center mx-auto mb-4 text-2xl">

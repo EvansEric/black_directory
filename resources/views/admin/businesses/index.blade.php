@@ -19,6 +19,8 @@
                     <select id="status" name="status" class="rounded-xl border border-slate-300 px-3 py-2 text-sm">
                         <option value="pending" @selected($status === 'pending')>Pending</option>
                         <option value="verified" @selected($status === 'verified')>Verified</option>
+                        <option value="expired" @selected($status === 'expired')>Re-verification due</option>
+                        <option value="requested" @selected($status === 'requested')>Re-verification requested</option>
                         <option value="all" @selected($status === 'all')>All businesses</option>
                     </select>
                 </div>
@@ -37,9 +39,12 @@
                                 <h2 class="text-lg font-bold text-slate-900">{{ $business->name }}</h2>
                                 <p class="mt-1 text-sm text-slate-600">{{ $business->category }} &middot; {{ $business->location }}</p>
                                 <p class="mt-1 text-xs text-slate-500">Submitted {{ $business->created_at?->format('M j, Y') }} &middot; ID {{ $business->id }}</p>
+                                @if ($business->reverification_requested_at)
+                                    <p class="mt-1 text-xs font-semibold text-amber-700">Re-verification requested {{ $business->reverification_requested_at->format('M j, Y') }}</p>
+                                @endif
                             </div>
                             <span class="rounded-full px-3 py-1 text-xs font-bold {{ $business->is_verified ? 'bg-emerald-100 text-emerald-800' : 'bg-amber-100 text-amber-900' }}">
-                                {{ ! $business->is_claimed ? 'Unclaimed' : ($business->is_verified ? 'Verified' : 'Pending') }}
+                                {{ ! $business->is_claimed ? 'Unclaimed' : ($business->verificationExpired() ? 'Re-verification due' : ($business->is_verified ? 'Verified' : 'Pending')) }}
                             </span>
                         </div>
 
@@ -62,6 +67,26 @@
                         <form method="POST" action="{{ route('admin.businesses.verification', $business) }}" class="mt-5">
                             @csrf
                             @method('PATCH')
+                            <input type="hidden" name="is_verified" value="1">
+                            <fieldset>
+                                <legend class="text-xs font-bold text-slate-700">Checks completed (optional)</legend>
+                                <div class="mt-2 flex flex-wrap gap-3">
+                                    @foreach (\App\Models\Business::VERIFICATION_CHECKS as $key => $label)
+                                        <label class="text-xs text-slate-600">
+                                            <input type="checkbox" name="verification_checks[]" value="{{ $key }}" @checked(in_array($key, $business->verification_checks ?? [], true))>
+                                            {{ $label }}
+                                        </label>
+                                    @endforeach
+                                </div>
+                            </fieldset>
+                            <button type="submit" class="mt-3 rounded-xl bg-emerald-700 px-4 py-2 text-sm font-bold text-white hover:bg-emerald-600">
+                                {{ $business->is_verified ? 'Re-verify for 12 months' : 'Verify business' }}
+                            </button>
+                        </form>
+                        @if ($business->is_verified)
+                        <form method="POST" action="{{ route('admin.businesses.verification', $business) }}" class="mt-5">
+                            @csrf
+                            @method('PATCH')
                             <input type="hidden" name="is_verified" value="{{ $business->is_verified ? '0' : '1' }}">
                             <button
                                 type="submit"
@@ -73,6 +98,7 @@
                                 {{ $business->is_verified ? 'Remove verification' : 'Verify business' }}
                             </button>
                         </form>
+                        @endif
                         @else
                             <a wire:navigate href="{{ route('admin.business-claims.index') }}" class="mt-5 inline-block text-sm font-semibold text-amber-700 hover:underline">Review claims</a>
                         @endif

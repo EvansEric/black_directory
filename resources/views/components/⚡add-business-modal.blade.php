@@ -111,6 +111,8 @@ new class extends Component
             'youtubeVideos' => ['array', 'max:3'],
             'youtubeVideos.*' => ['nullable', 'string', 'max:500', new YouTubeUrl(app(\App\Services\YouTubeVideo::class))],
             'description' => ['required', 'string', 'max:2000'],
+            'latitude' => ['nullable', 'numeric', 'between:-90,90', 'required_with:longitude'],
+            'longitude' => ['nullable', 'numeric', 'between:-180,180', 'required_with:latitude'],
         ];
     }
 
@@ -144,6 +146,7 @@ new class extends Component
 
         $this->phone = $this->formattedPhone($this->phone);
         $data = $this->validate();
+        unset($data['latitude'], $data['longitude']);
         unset($data['foodPhotos']);
         unset($data['existingFoodPhotos']);
         $data['youtube_videos'] = collect($data['youtubeVideos'])

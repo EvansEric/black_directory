@@ -1,5 +1,7 @@
 import L from 'leaflet';
 import 'leaflet/dist/leaflet.css';
+import { MarkerClusterGroup } from 'leaflet.markercluster';
+import 'leaflet.markercluster/dist/MarkerCluster.Default.css';
 import nearMe from './near-me.js';
 import businessShare from './business-share.js';
 import businessHours from './business-hours.js';
@@ -331,21 +333,43 @@ document.addEventListener('alpine:init', () => {
                 maxZoom: 19,
                 attribution: '&copy; <a href="https://www.openstreetmap.org/copyright">OpenStreetMap</a> contributors',
             }).addTo(this.$el._directoryMap);
-            this.$el._directoryMapMarkers = L.featureGroup().addTo(this.$el._directoryMap);
+            this.$el._directoryMapMarkers = new MarkerClusterGroup().addTo(this.$el._directoryMap);
             this.$el._directoryMapObserver = new MutationObserver(() => this.updateMarkers());
             this.$el._directoryMapObserver.observe(this.$el, {
                 attributes: true,
                 attributeFilter: ['data-map-markers'],
             });
-            this.updateMarkers();
+            this.updateMarkers(true);
+            this.$el._directoryMap.on('moveend', () => this.scheduleMapSearch());
+            this.scheduleMapSearch();
         },
 
         destroy() {
+            clearTimeout(this.$el._directoryMapTimer);
             this.$el._directoryMapObserver?.disconnect();
             this.$el._directoryMap?.remove();
         },
 
-        updateMarkers() {
+        scheduleMapSearch() {
+            clearTimeout(this.$el._directoryMapTimer);
+            this.$el._directoryMapTimer = setTimeout(async () => {
+                const bounds = this.$el._directoryMap.getBounds();
+                const normalize = longitude => ((longitude + 180) % 360 + 360) % 360 - 180;
+                const fullWorld = bounds.getEast() - bounds.getWest() >= 360;
+                try {
+                    await this.$wire.call('setMapBounds',
+                        Math.max(-90, bounds.getSouth()),
+                        fullWorld ? -180 : normalize(bounds.getWest()),
+                        Math.min(90, bounds.getNorth()),
+                        fullWorld ? 180 : normalize(bounds.getEast()));
+                } catch (error) {
+                    console.error('Map search failed.', error);
+                    toastr.show('Map results could not be updated. Please try moving the map again.', 'error');
+                }
+            }, 300);
+        },
+
+        updateMarkers(initial = false) {
             const markers = JSON.parse(this.$el.dataset.mapMarkers || '[]');
             const map = this.$el._directoryMap;
             const markerLayer = this.$el._directoryMapMarkers;
@@ -359,19 +383,26 @@ document.addEventListener('alpine:init', () => {
                     return;
                 }
 
-                L.circleMarker([latitude, longitude], {
-                    radius: 8,
-                    color: '#92400e',
-                    fillColor: '#f59e0b',
-                    fillOpacity: 0.9,
-                    weight: 2,
+                const hue = [...business.category].reduce((hash, character) => (hash * 31 + character.charCodeAt(0)) % 360, 0);
+                L.marker([latitude, longitude], {
+                    icon: L.divIcon({
+                        className: '',
+                        html: `<span style="display:block;width:18px;height:18px;border:2px solid white;border-radius:50%;background:hsl(${hue} 70% 40%);box-shadow:0 1px 5px #0008"></span>`,
+                        iconSize: [18, 18],
+                        iconAnchor: [9, 9],
+                    }),
                 })
                     .bindPopup(this.popupFor(business))
                     .addTo(markerLayer);
             });
 
+            if (!initial) {
+                return;
+            }
+
             const bounds = markerLayer.getBounds();
             if (!bounds.isValid()) {
+                map.setView([39.8, -98.5], 4);
                 return;
             }
 

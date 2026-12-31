@@ -114,6 +114,22 @@ it('shows only filtered businesses with coordinates in map view and keeps list v
         ->assertSeeHtml('data-directory-view="list"');
 });
 
+it('shows matching businesses beyond the current page within map bounds', function () {
+    foreach (range(1, 7) as $number) {
+        nearbyListing("Decatur Business {$number}", 33.77, -84.29);
+    }
+
+    Livewire::test('business-list')
+        ->call('showMap')
+        ->call('setMapBounds', 33.7, -84.4, 33.9, -84.2)
+        ->assertSeeHtml('data-map-marker-count="8"')
+        ->assertSee('Decatur Business 1')
+        ->assertDontSee('Chicago Shop')
+        ->assertDontSee('Macon Shop')
+        ->call('setMapBounds', 91, -84, 92, -83)
+        ->assertStatus(422);
+});
+
 it('defaults guests to any distance and allows them to choose 5 miles', function () {
     nearbyListing('Midtown Shop', 33.7800, -84.3830);
 
@@ -176,6 +192,34 @@ it('geocodes an address through nominatim', function () {
     expect((new Geocoder(false))->geocode('Atlanta, GA'))->toBeNull();
 
     expect((new Geocoder(true))->geocode('Nowhere'))->toBeNull();
+});
+
+it('caches successful address lookups but rejects invalid coordinates', function () {
+    Http::fake(['nominatim.openstreetmap.org/*' => Http::sequence()
+        ->push([['lat' => '29.7', 'lon' => '-95.3']])
+        ->push([['lat' => '999', 'lon' => '-95.3']])]);
+
+    $geocoder = new Geocoder(true);
+    expect($geocoder->geocode('123 Unique Test Road'))->toBe(['latitude' => 29.7, 'longitude' => -95.3])
+        ->and($geocoder->geocode('123 Unique Test Road'))->toBe(['latitude' => 29.7, 'longitude' => -95.3])
+        ->and($geocoder->geocode('Invalid Coordinate Test Road'))->toBeNull();
+    Http::assertSentCount(2);
+});
+
+it('rejects invalid manually submitted coordinates before saving', function () {
+    Livewire::actingAs(User::factory()->create())->test('add-business-modal')
+        ->set('name', 'Invalid Pin')
+        ->set('category', 'Retail & Fashion')
+        ->set('city', 'Atlanta')
+        ->set('state', 'GA')
+        ->set('address', '123 Main St')
+        ->set('zip', '30303')
+        ->set('description', 'A business.')
+        ->set('latitude', 95)
+        ->set('longitude', -84)
+        ->call('save')
+        ->assertHasErrors(['latitude']);
+    $this->assertDatabaseMissing('businesses', ['name' => 'Invalid Pin']);
 });
 
 it('retries a street address without a misspelled city before using zip coordinates', function () {

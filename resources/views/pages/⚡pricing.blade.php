@@ -115,6 +115,10 @@ class extends Component
                                     <span class="text-4xl font-bold text-slate-900">${{ $plan['monthly'] }}</span>
                                     <span class="text-xs text-slate-500">/month</span>
                                     <span class="mt-1 block text-xs text-slate-400">or ${{ $plan['annual'] }}/year</span>
+                                    <span class="mt-1 block text-xs font-semibold text-emerald-700">
+                                        Save ${{ number_format(((int) round((float) $plan['monthly'] * 100) * 12 - (int) round((float) $plan['annual'] * 100)) / 100, 2) }} per year compared with monthly billing at displayed rates.
+                                    </span>
+                                    <span class="mt-1 block text-xs text-slate-500">Your final price is shown at checkout.</span>
                                 @endif
                             </div>
                             <ul class="mb-8 space-y-3 text-xs text-slate-600">
@@ -125,6 +129,13 @@ class extends Component
                                     </li>
                                 @endforeach
                             </ul>
+                            @if ($plan['key'] === 'pro')
+                                <div class="mb-6 rounded-xl border border-amber-200 bg-white p-3 text-xs text-slate-600">
+                                    <p class="font-bold text-slate-700">Example listing treatment</p>
+                                    <p class="mt-2"><span class="rounded bg-amber-400 px-2 py-1 font-bold text-slate-950">Featured</span> Your business</p>
+                                    <p class="mt-2">Pro listings receive priority placement; position varies with search results.</p>
+                                </div>
+                            @endif
                         </div>
 
                         <button

@@ -29,7 +29,7 @@ class BusinessAnalytics
 
         $viewer = $request->user();
         if (! $this->consent->allowsAnalytics($request)
-            || ! SubscriptionGating::canAccessAnalytics($business)
+            || ! $business->isPubliclyVisible()
             || $viewer?->id === $business->user_id
             || $viewer?->is_admin
             || $request->isMethod('HEAD')
@@ -88,5 +88,22 @@ class BusinessAnalytics
         }
 
         return $totals;
+    }
+
+    /**
+     * @param  list<int>  $businessIds
+     * @return array<int, int>
+     */
+    public function previewProfileViews(array $businessIds): array
+    {
+        return DB::table('business_analytics')
+            ->whereIn('business_id', $businessIds)
+            ->whereBetween('date', [now()->subDays(29)->toDateString(), now()->toDateString()])
+            ->select('business_id')
+            ->selectRaw('SUM(profile_views) as profile_views')
+            ->groupBy('business_id')
+            ->pluck('profile_views', 'business_id')
+            ->map(fn (mixed $count): int => (int) $count)
+            ->all();
     }
 }

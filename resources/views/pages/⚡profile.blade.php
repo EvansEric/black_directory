@@ -1,6 +1,7 @@
 <?php
 
 use App\Models\Business;
+use App\Services\BusinessAnalytics;
 use App\Services\ListingCompleteness;
 use Illuminate\Support\Facades\Auth;
 use Livewire\Attributes\Computed;
@@ -28,10 +29,16 @@ class extends Component
             ->get();
     }
 
+    #[Computed]
+    public function analyticsPreviews(): array
+    {
+        return app(BusinessAnalytics::class)->previewProfileViews($this->businesses->modelKeys());
+    }
+
     #[On('business-updated')]
     public function refreshBusinesses(): void
     {
-        unset($this->businesses);
+        unset($this->businesses, $this->analyticsPreviews);
     }
 };
 ?>
@@ -90,10 +97,21 @@ class extends Component
                             <div class="flex flex-wrap items-center gap-2">
                                 <h3 class="truncate font-bold text-slate-900">{{ $business->name }}</h3>
                                 <span class="rounded-full px-2.5 py-1 text-[10px] font-bold {{ $business->is_verified ? 'bg-emerald-100 text-emerald-800' : 'bg-amber-100 text-amber-900' }}">
-                                    {{ $business->is_verified ? 'Verified' : 'Pending verification' }}
+                                    {{ $business->verificationExpired() ? 'Re-verification due' : ($business->is_verified ? 'Verified' : 'Pending verification') }}
                                 </span>
                             </div>
                             <p class="mt-1 text-sm text-slate-500">{{ $business->category }} &middot; {{ $business->location }}</p>
+                            @if ($business->verificationExpired())
+                                <p class="mt-2 text-xs font-semibold text-amber-800">Your verification has expired. Your listing remains active.</p>
+                                @if ($business->reverification_requested_at)
+                                    <p class="mt-1 text-xs text-slate-600">Re-verification requested.</p>
+                                @else
+                                    <form method="POST" action="{{ route('businesses.reverification', $business) }}" class="mt-1">
+                                        @csrf
+                                        <button type="submit" class="text-xs font-bold text-amber-700 underline">Request re-verification</button>
+                                    </form>
+                                @endif
+                            @endif
                             <p class="mt-1 text-xs font-semibold text-slate-500">
                                 {{ \App\Services\SubscriptionGating::TIERS[\App\Services\SubscriptionGating::getEffectiveTier($business)]['name'] }} plan
                             </p>
@@ -123,6 +141,15 @@ class extends Component
                                     <p class="mt-2 text-[11px] font-bold text-emerald-700">Your listing is complete.</p>
                                 @endif
                             </div>
+                            @if ($business->isPubliclyVisible() && ! \App\Services\SubscriptionGating::canAccessAnalytics($business))
+                                <div class="mt-3 rounded-xl bg-slate-50 p-3 text-xs text-slate-600">
+                                    <p class="font-bold text-slate-800">Analytics preview: {{ number_format($this->analyticsPreviews[$business->id] ?? 0) }} profile views in the last 30 days</p>
+                                    <p class="mt-1">Only visitors who allow analytics are counted. Earlier activity is not backfilled.</p>
+                                    @if ($business->is_verified)
+                                        <button type="button" x-data @click="$dispatch('open-subscription-modal', { tier: 'pro', businessId: {{ $business->id }} })" class="mt-2 font-bold text-amber-700 hover:underline">Explore Pro analytics</button>
+                                    @endif
+                                </div>
+                            @endif
                             @if ($business->subscription_status === 'local_trial' && $business->subscription_ends_at?->isFuture())
                                 <p class="mt-1 text-xs text-slate-500">Free trial ends {{ $business->subscription_ends_at->format('M j, Y') }}. Subscribe to keep paid features.</p>
                             @endif
@@ -175,7 +202,7 @@ class extends Component
         </section>
 
         @foreach ($this->businesses as $business)
-            @if ($business->is_claimed && $business->is_verified)
+            @if ($business->is_claimed && $business->is_verified && ! $business->verificationExpired())
                 @php
                     $profileUrl = route('businesses.show', $business);
                     $badgeSnippet = '<a href="'.e($profileUrl).'" style="display:inline-block;padding:10px 14px;border:1px solid #d97706;border-radius:8px;color:#92400e;background:#fffbeb;font-family:sans-serif;font-weight:bold;text-decoration:none">Verified on Noir Directory</a>';

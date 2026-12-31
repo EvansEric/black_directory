@@ -23,6 +23,11 @@ class Geocoder
             return null;
         }
 
+        $cacheKey = 'geocoder.address.'.hash('sha256', $this->endpoint.'|'.trim($address));
+        if ($cached = Cache::get($cacheKey)) {
+            return $cached;
+        }
+
         try {
             $response = Http::withUserAgent(config('app.name', 'Directory').' geocoder')
                 ->timeout(5)
@@ -35,11 +40,20 @@ class Geocoder
             return null;
         }
 
-        if (! isset($match['lat'], $match['lon'])) {
+        if (! isset($match['lat'], $match['lon']) || ! is_numeric($match['lat']) || ! is_numeric($match['lon'])) {
             return null;
         }
 
-        return ['latitude' => (float) $match['lat'], 'longitude' => (float) $match['lon']];
+        $latitude = (float) $match['lat'];
+        $longitude = (float) $match['lon'];
+        if (! is_finite($latitude) || ! is_finite($longitude) || $latitude < -90 || $latitude > 90 || $longitude < -180 || $longitude > 180) {
+            return null;
+        }
+
+        $coordinates = ['latitude' => $latitude, 'longitude' => $longitude];
+        Cache::put($cacheKey, $coordinates, now()->addDays(30));
+
+        return $coordinates;
     }
 
     /**
@@ -124,14 +138,20 @@ class Geocoder
             return null;
         }
 
-        if (! isset($match['lat'], $match['lon'])) {
+        if (! isset($match['lat'], $match['lon']) || ! is_numeric($match['lat']) || ! is_numeric($match['lon'])) {
+            return null;
+        }
+
+        $latitude = (float) $match['lat'];
+        $longitude = (float) $match['lon'];
+        if (! is_finite($latitude) || ! is_finite($longitude) || $latitude < -90 || $latitude > 90 || $longitude < -180 || $longitude > 180) {
             return null;
         }
 
         $address = $match['address'] ?? [];
         $found = [
-            'latitude' => (float) $match['lat'],
-            'longitude' => (float) $match['lon'],
+            'latitude' => $latitude,
+            'longitude' => $longitude,
             'city' => $address['city'] ?? $address['town'] ?? $address['village'] ?? $address['hamlet'] ?? null,
         ];
 

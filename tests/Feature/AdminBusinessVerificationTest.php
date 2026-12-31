@@ -101,3 +101,35 @@ it('paginates review results and escapes submitted content', function () {
         ->assertOk()->assertSee('Shop 16')->assertSee('&lt;script&gt;', false)
         ->assertDontSee('<script>alert(1)</script>', false);
 });
+
+it('retains expired listings and paid status until an administrator renews verification', function () {
+    $this->travelTo(now()->startOfDay());
+    $business = adminReviewBusiness(User::factory()->create(), 'Expired Shop', true);
+    $business->forceFill(['verification_expires_at' => now()->subDay()])->save();
+    $url = route('admin.businesses.verification', $business);
+
+    $this->get(route('businesses.show', $business))->assertOk()->assertSee('Re-verification due');
+    $this->actingAs(User::factory()->create())
+        ->post(route('businesses.reverification', $business))->assertForbidden();
+    $this->actingAs($business->user)->get(route('profile'))->assertOk()
+        ->assertSee('Your verification has expired');
+    $this->post(route('businesses.reverification', $business))->assertRedirect(route('profile'));
+    expect($business->fresh()->reverification_requested_at)->not->toBeNull();
+
+    $this->actingAs(User::factory()->create(['is_admin' => true]))
+        ->get(route('admin.businesses.index', ['status' => 'requested']))
+        ->assertOk()->assertSee('Expired Shop');
+
+    $this->patch($url, ['is_verified' => '1', 'verification_checks' => ['ownership', 'phone']])
+        ->assertRedirect();
+    expect($business->fresh()->is_verified)->toBeTrue()
+        ->and($business->fresh()->verification_expires_at->toDateString())->toBe(now()->addYear()->toDateString())
+        ->and($business->fresh()->verification_checks)->toBe(['ownership', 'phone'])
+        ->and($business->fresh()->reverification_requested_at)->toBeNull();
+
+    $this->get(route('businesses.show', $business))
+        ->assertSee('Checks recorded:')->assertSee('Ownership, Phone');
+
+    $business->refresh()->update(['phone' => '555-123-4567']);
+    expect($business->fresh()->verification_checks)->toBe(['ownership']);
+});

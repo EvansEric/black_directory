@@ -15,7 +15,7 @@ class BusinessVerificationController extends Controller
     public function index(Request $request): View
     {
         $validated = $request->validate([
-            'status' => ['nullable', Rule::in(['pending', 'verified', 'all'])],
+            'status' => ['nullable', Rule::in(['pending', 'verified', 'expired', 'requested', 'all'])],
             'search' => ['nullable', 'string', 'max:255'],
         ]);
 
@@ -24,7 +24,10 @@ class BusinessVerificationController extends Controller
 
         $businesses = Business::query()
             ->with('user')
-            ->when($status !== 'all', fn ($query) => $query->where('is_verified', $status === 'verified'))
+            ->when($status === 'pending', fn ($query) => $query->where('is_verified', false))
+            ->when($status === 'verified', fn ($query) => $query->where('is_verified', true))
+            ->when($status === 'expired', fn ($query) => $query->where('is_verified', true)->where('verification_expires_at', '<=', now()))
+            ->when($status === 'requested', fn ($query) => $query->whereNotNull('reverification_requested_at'))
             ->when($search !== '', fn ($query) => $query->where(function ($query) use ($search) {
                 $query->where('name', 'like', '%'.$search.'%')
                     ->orWhere('location', 'like', '%'.$search.'%')
@@ -43,12 +46,19 @@ class BusinessVerificationController extends Controller
     {
         $validated = $request->validate([
             'is_verified' => ['required', 'boolean'],
+            'verification_checks' => ['sometimes', 'array'],
+            'verification_checks.*' => ['string', 'distinct', Rule::in(array_keys(Business::VERIFICATION_CHECKS))],
         ]);
 
         $verified = (bool) $validated['is_verified'];
         abort_if($verified && ! $business->is_claimed, 422, 'Approve an ownership claim before verifying this listing.');
         $statusChanged = $business->is_verified !== $verified;
         $business->is_verified = $verified;
+        if ($verified) {
+            $business->verification_expires_at = now()->addYear();
+            $business->verification_checks = $validated['verification_checks'] ?? [];
+        }
+        $business->reverification_requested_at = null;
         $business->save();
 
         if ($statusChanged) {

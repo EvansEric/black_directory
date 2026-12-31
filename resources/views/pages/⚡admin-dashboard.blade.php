@@ -693,7 +693,7 @@ class extends Component
                                         <p class="mt-1 text-xs text-slate-500">Submitted {{ $business->created_at?->format('M j, Y') }} &middot; ID {{ $business->id }}</p>
                                     </div>
                                     <span class="rounded-full px-3 py-1 text-xs font-bold {{ $business->is_verified ? 'bg-emerald-100 text-emerald-800' : 'bg-amber-100 text-amber-900' }}">
-                                        {{ ! $business->is_claimed ? 'Unclaimed' : ($business->is_verified ? 'Verified' : 'Pending') }}
+                                        {{ ! $business->is_claimed ? 'Unclaimed' : ($business->verificationExpired() ? 'Re-verification due' : ($business->is_verified ? 'Verified' : 'Pending')) }}
                                     </span>
                                 </div>
 

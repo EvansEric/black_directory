@@ -22,6 +22,24 @@
             @endif
             <p class="mt-3 text-slate-600">{{ $business->location }}</p>
 
+            @if ($business->is_verified)
+                <section class="mt-4 rounded-xl border border-slate-200 bg-slate-50 p-4 text-sm">
+                    @if ($business->verificationExpired())
+                        <p class="font-bold text-amber-800">Re-verification due</p>
+                        <p class="mt-1 text-slate-600">This listing remains visible while its verification is renewed.</p>
+                    @else
+                        <p class="font-bold text-emerald-700">Verified listing</p>
+                        @if ($business->verification_checks)
+                            <p class="mt-1 text-slate-600">Checks recorded:
+                                {{ collect($business->verification_checks)->map(fn ($check) => \App\Models\Business::VERIFICATION_CHECKS[$check] ?? null)->filter()->implode(', ') }}.
+                            </p>
+                        @else
+                            <p class="mt-1 text-slate-600">The specific checks performed were not recorded.</p>
+                        @endif
+                    @endif
+                </section>
+            @endif
+
             @if ($business->canAccessLogo() && $business->image)
                 <img src="{{ $business->imageUrl() }}" alt="{{ $business->name }}" class="mt-6 max-h-80 rounded-xl object-contain">
             @endif

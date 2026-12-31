@@ -24,6 +24,13 @@ class Business extends Model
 
     public const DEFAULT_IMAGE_PATH = 'images/default_image_for_businesses.jpeg';
 
+    public const VERIFICATION_CHECKS = [
+        'ownership' => 'Ownership',
+        'address' => 'Address',
+        'phone' => 'Phone',
+        'website' => 'Website',
+    ];
+
     protected $fillable = [
         'user_id',
         'name',
@@ -129,6 +136,27 @@ class Business extends Model
             if ($business->is_claimed === false) {
                 $business->is_verified = false;
             }
+            if ($business->isDirty('is_verified')) {
+                $business->verification_expires_at = $business->is_verified ? now()->addYear() : null;
+                if (! $business->is_verified) {
+                    $business->verification_checks = null;
+                    $business->reverification_requested_at = null;
+                }
+            }
+            if ($business->exists && is_array($business->verification_checks)) {
+                $changedChecks = [];
+                foreach ([
+                    'ownership' => ['user_id'],
+                    'address' => ['address', 'address_unit', 'city', 'state', 'zip'],
+                    'phone' => ['phone'],
+                    'website' => ['website'],
+                ] as $check => $fields) {
+                    if ($business->isDirty($fields)) {
+                        $changedChecks[] = $check;
+                    }
+                }
+                $business->verification_checks = array_values(array_diff($business->verification_checks, $changedChecks));
+            }
             if (strtolower(trim((string) $business->city)) === 'sugarland') {
                 $business->city = 'Sugar Land';
             }
@@ -177,6 +205,9 @@ class Business extends Model
         'featured' => 'boolean',
         'has_rich_description' => 'boolean',
         'is_verified' => 'boolean',
+        'verification_expires_at' => 'datetime',
+        'reverification_requested_at' => 'datetime',
+        'verification_checks' => 'array',
         'is_claimed' => 'boolean',
         'is_seeded' => 'boolean',
         'free_parking' => 'boolean',
@@ -621,6 +652,11 @@ class Business extends Model
     public function isPubliclyVisible(): bool
     {
         return $this->is_verified || $this->is_seeded;
+    }
+
+    public function verificationExpired(): bool
+    {
+        return $this->is_verified && $this->verification_expires_at?->isPast() === true;
     }
 
     /**

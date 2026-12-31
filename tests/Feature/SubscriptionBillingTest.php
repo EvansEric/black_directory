@@ -2,6 +2,7 @@
 
 use App\Models\Business;
 use App\Models\User;
+use App\Models\WorkflowNotification;
 use App\Services\BusinessSubscriptionManager;
 use App\Services\SubscriptionGating;
 use Illuminate\Foundation\Testing\RefreshDatabase;
@@ -21,6 +22,27 @@ function postStripeWebhook($test, array $payload): void
         'HTTP_STRIPE_SIGNATURE' => "t={$timestamp},v1={$signature}",
     ], $body)->assertOk();
 }
+
+test('duplicate payment failure webhooks enqueue only one notification', function () {
+    $user = User::factory()->create();
+    $business = Business::create([
+        'user_id' => $user->id,
+        'name' => 'Billing Shop',
+        'category' => 'Dining & Food',
+        'location' => 'Houston, TX',
+        'description' => 'A local business.',
+        'stripe_id' => 'cus_failure_test',
+        'subscription_status' => 'active',
+    ]);
+    $payload = ['type' => 'invoice.payment_failed', 'data' => ['object' => [
+        'customer' => 'cus_failure_test', 'subscription' => 'sub_failure_test',
+    ]]];
+    postStripeWebhook($this, $payload);
+    postStripeWebhook($this, $payload);
+
+    expect($business->fresh()->subscription_status)->toBe('past_due')
+        ->and(WorkflowNotification::query()->where('user_id', $user->id)->where('type', 'payment_failed')->count())->toBe(1);
+});
 
 test('models support camelCase subscription properties and snake_case attributes', function () {
     $user = User::factory()->create();

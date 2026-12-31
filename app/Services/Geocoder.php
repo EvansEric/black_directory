@@ -3,6 +3,7 @@
 namespace App\Services;
 
 use App\Models\Business;
+use Illuminate\Http\Client\Response;
 use Illuminate\Support\Facades\Cache;
 use Illuminate\Support\Facades\Http;
 use Illuminate\Support\Facades\Log;
@@ -29,13 +30,15 @@ class Geocoder
         }
 
         try {
-            $response = Http::withUserAgent(config('app.name', 'Directory').' geocoder')
-                ->timeout(5)
-                ->get($this->endpoint, ['q' => $address, 'format' => 'json', 'limit' => 1, 'countrycodes' => 'us']);
+            $response = $this->request(['q' => $address, 'format' => 'json', 'limit' => 1, 'countrycodes' => 'us']);
+            if (! $response->successful()) {
+                Log::warning('Geocoding provider returned an error.', ['status' => $response->status()]);
 
-            $match = $response->successful() ? ($response->json()[0] ?? null) : null;
+                return null;
+            }
+            $match = $response->json()[0] ?? null;
         } catch (\Throwable $exception) {
-            Log::warning('Geocoding failed: '.$exception->getMessage());
+            Log::warning('Geocoding request failed.', ['exception_class' => $exception::class]);
 
             return null;
         }
@@ -127,13 +130,15 @@ class Geocoder
         }
 
         try {
-            $response = Http::withUserAgent(config('app.name', 'Directory').' geocoder')
-                ->timeout(5)
-                ->get($this->endpoint, ['postalcode' => $zip, 'format' => 'json', 'limit' => 1, 'addressdetails' => 1, 'countrycodes' => 'us']);
+            $response = $this->request(['postalcode' => $zip, 'format' => 'json', 'limit' => 1, 'addressdetails' => 1, 'countrycodes' => 'us']);
+            if (! $response->successful()) {
+                Log::warning('Geocoding provider returned an error.', ['status' => $response->status()]);
 
-            $match = $response->successful() ? ($response->json()[0] ?? null) : null;
+                return null;
+            }
+            $match = $response->json()[0] ?? null;
         } catch (\Throwable $exception) {
-            Log::warning('Zip lookup failed: '.$exception->getMessage());
+            Log::warning('ZIP geocoding request failed.', ['exception_class' => $exception::class]);
 
             return null;
         }
@@ -175,5 +180,21 @@ class Geocoder
         }
 
         return $this->geocode(collect([$business->address, $business->location])->filter()->implode(', '));
+    }
+
+    /** @param array<string, string|int> $parameters */
+    private function request(array $parameters): Response
+    {
+        return Cache::lock('geocoding-provider-rate', 15)->block(10, function () use ($parameters): Response {
+            $wait = (float) Cache::get('geocoding-provider-next', 0) - microtime(true);
+            if ($wait > 0) {
+                usleep((int) ceil($wait * 1_000_000));
+            }
+            Cache::put('geocoding-provider-next', microtime(true) + 1.05, 5);
+
+            return Http::withUserAgent(config('app.name', 'Directory').' geocoder')
+                ->timeout(5)
+                ->get($this->endpoint, $parameters);
+        });
     }
 }

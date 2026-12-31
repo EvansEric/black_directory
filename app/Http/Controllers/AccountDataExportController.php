@@ -4,6 +4,7 @@ namespace App\Http\Controllers;
 
 use App\Models\BusinessClaim;
 use App\Models\BusinessReview;
+use App\Models\WorkflowNotification;
 use Illuminate\Http\Request;
 use JsonException;
 use Symfony\Component\HttpFoundation\StreamedResponse;
@@ -30,6 +31,23 @@ class AccountDataExportController extends Controller
             'saved_businesses' => $user->savedBusinesses()->get([
                 'businesses.name', 'businesses.category', 'businesses.location',
             ])->toArray(),
+            'saved_collections' => $user->savedCollections()->with('businesses:id,name,category,location')->get()
+                ->map(fn ($collection): array => [
+                    'name' => $collection->name,
+                    'sharing_enabled' => $collection->share_token !== null,
+                    'businesses' => $collection->businesses->map->only(['name', 'category', 'location'])->all(),
+                    'created_at' => $collection->created_at,
+                ])->all(),
+            'saved_searches' => $user->savedSearches()->get(['name', 'search', 'location', 'category', 'alerts_enabled', 'created_at'])->toArray(),
+            'activity' => $user->activities()->with('business:id,name')
+                ->where('created_at', '>=', now()->subDays(90))->get()
+                ->map(fn ($activity): array => [
+                    'action' => $activity->action,
+                    'business' => $activity->business?->name,
+                    'created_at' => $activity->created_at,
+                ])->all(),
+            'pending_notifications' => WorkflowNotification::query()->where('user_id', $userId)
+                ->get(['type', 'business_name', 'created_at'])->toArray(),
             'reviews' => BusinessReview::query()
                 ->with('business:id,name')
                 ->where('user_id', $userId)

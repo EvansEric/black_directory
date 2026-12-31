@@ -4,11 +4,11 @@ namespace App\Http\Controllers;
 
 use App\Models\Business;
 use App\Models\BusinessReview;
-use App\Models\ReviewVerification;
-use App\Services\ReceiptScanner;
-use App\Models\ListingReport;
 use App\Models\BusinessReviewResponse;
 use App\Models\BusinessReviewVote;
+use App\Models\ListingReport;
+use App\Models\ReviewVerification;
+use App\Services\ReceiptScanner;
 use Illuminate\Database\UniqueConstraintViolationException;
 use Illuminate\Http\RedirectResponse;
 use Illuminate\Http\Request;
@@ -43,7 +43,7 @@ class ReviewController extends Controller
     public function report(Request $request, Business $business): RedirectResponse
     {
         $data = $request->validate([
-            'reason' => ['required', 'in:incorrect_information,closed,ownership,fraud,other'],
+            'reason' => ['required', 'in:incorrect_information,closed,ownership,duplicate,fraud,other'],
             'details' => ['nullable', 'string', 'max:2000'],
         ]);
 

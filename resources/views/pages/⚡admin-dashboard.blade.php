@@ -490,6 +490,7 @@ class extends Component
                     <p class="text-xs font-bold uppercase tracking-wider text-amber-700">Admin Panel</p>
                     <a wire:navigate href="{{ route('admin.review-verifications.index') }}" class="mt-3 inline-block text-sm font-semibold text-amber-700 hover:underline lg:hidden">Review Verification</a>
                     <a wire:navigate href="{{ route('admin.business-claims.index') }}" class="mt-3 ml-4 inline-block text-sm font-semibold text-amber-700 hover:underline lg:hidden">Business Claims</a>
+                    <a wire:navigate href="{{ route('admin.listing-reports.index') }}" class="mt-3 ml-4 inline-block text-sm font-semibold text-amber-700 hover:underline lg:hidden">Listing Reports</a>
                     <div class="mt-2 flex items-center justify-between">
                         <h1 class="font-serif text-3xl font-bold text-slate-900">
                             @if ($section === 'analytics') Analytics Dashboard @elseif ($section === 'businesses') Business Verification @else User Management @endif

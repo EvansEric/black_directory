@@ -4,6 +4,7 @@ namespace App\Models;
 
 use App\Services\CustomPageAssets;
 use App\Services\SubscriptionGating;
+use DateTimeInterface;
 use Illuminate\Database\Eloquent\Builder;
 use Illuminate\Database\Eloquent\Factories\Factory;
 use Illuminate\Database\Eloquent\Factories\HasFactory;
@@ -74,6 +75,11 @@ class Business extends Model
         'subscription_ends_at',
     ];
 
+    public function setDirectoryPublishedAtAttribute(?DateTimeInterface $value): void
+    {
+        $this->attributes['directory_published_at'] = $value?->format('Y-m-d H:i:s.u');
+    }
+
     /** @var list<string> */
     public const CATEGORIES = [
         'Dining & Food',
@@ -128,6 +134,7 @@ class Business extends Model
 
         // The combined "City, ST" label stays in sync for search and display.
         static::saving(function (self $business): void {
+            $wasPublic = $business->exists && ((bool) $business->getRawOriginal('is_verified') || (bool) $business->getRawOriginal('is_seeded'));
             if ($business->exists && $business->is_seeded && (
                 $business->isDirty('user_id') || ($business->isDirty('is_claimed') && $business->is_claimed)
             )) {
@@ -135,6 +142,12 @@ class Business extends Model
             }
             if ($business->is_claimed === false) {
                 $business->is_verified = false;
+            }
+            $isPublic = $business->is_verified || $business->is_seeded;
+            if ($isPublic && ! $wasPublic) {
+                $business->directory_published_at = now();
+            } elseif (! $isPublic) {
+                $business->directory_published_at = null;
             }
             if ($business->isDirty('is_verified')) {
                 $business->verification_expires_at = $business->is_verified ? now()->addYear() : null;
@@ -156,6 +169,9 @@ class Business extends Model
                     }
                 }
                 $business->verification_checks = array_values(array_diff($business->verification_checks, $changedChecks));
+            }
+            if ($business->exists && $business->isDirty(['address', 'address_unit', 'city', 'state', 'zip', 'location'])) {
+                $business->geocode_attempted_at = null;
             }
             if (strtolower(trim((string) $business->city)) === 'sugarland') {
                 $business->city = 'Sugar Land';
@@ -207,6 +223,8 @@ class Business extends Model
         'is_verified' => 'boolean',
         'verification_expires_at' => 'datetime',
         'reverification_requested_at' => 'datetime',
+        'directory_published_at' => 'datetime',
+        'geocode_attempted_at' => 'datetime',
         'verification_checks' => 'array',
         'is_claimed' => 'boolean',
         'is_seeded' => 'boolean',

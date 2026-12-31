@@ -108,6 +108,7 @@
                         <option value="incorrect_information">Incorrect information</option>
                         <option value="closed">Business appears closed</option>
                         <option value="ownership">Ownership concern</option>
+                        <option value="duplicate">Duplicate listing</option>
                         <option value="fraud">Possible fraud</option>
                         <option value="other">Other</option>
                     </select>

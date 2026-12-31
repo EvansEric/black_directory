@@ -30,6 +30,18 @@ function seoGraph(string $html): array
     return json_decode($matches[1], true, flags: JSON_THROW_ON_ERROR)['@graph'];
 }
 
+it('renders a dynamic social card only for public listings', function () {
+    $business = seoBusiness(['name' => str_repeat('Wide W', 20)]);
+    $this->get(route('businesses.show', $business))
+        ->assertSee('<meta property="og:image" content="'.route('businesses.social-card', $business).'">', false);
+    $response = $this->get(route('businesses.social-card', $business))->assertOk()->assertHeader('Content-Type', 'image/png');
+    $image = getimagesizefromstring($response->getContent());
+    expect($image[0])->toBe(1200)->and($image[1])->toBe(630);
+
+    $business->update(['is_verified' => false]);
+    $this->get(route('businesses.social-card', $business))->assertNotFound();
+});
+
 it('renders unique searchable metadata and social previews for public pages', function () {
     foreach (config('seo.pages') as $name => $metadata) {
         $response = $this->get(route($name));

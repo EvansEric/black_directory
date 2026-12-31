@@ -4,6 +4,7 @@ namespace App\Http\Controllers\Admin;
 
 use App\Http\Controllers\Controller;
 use App\Models\ReviewVerification;
+use App\Models\WorkflowNotification;
 use Illuminate\Http\RedirectResponse;
 use Illuminate\Http\Request;
 use Illuminate\Support\Facades\DB;
@@ -75,6 +76,11 @@ class ReviewVerificationController extends Controller
                     'draft_comment' => null,
                 ]);
             }
+            WorkflowNotification::create([
+                'user_id' => $verification->user_id,
+                'type' => $wasApproved ? 'review_approved' : 'review_rejected',
+                'business_name' => $verification->business->name,
+            ]);
         });
 
         return redirect()->route('admin.review-verifications.index')

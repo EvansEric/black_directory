@@ -3,6 +3,7 @@
 use App\Http\Controllers\AccountDataExportController;
 use App\Http\Controllers\Admin\BusinessClaimController as AdminBusinessClaimController;
 use App\Http\Controllers\Admin\BusinessVerificationController;
+use App\Http\Controllers\Admin\ListingReportController;
 use App\Http\Controllers\Admin\ReviewVerificationController;
 use App\Http\Controllers\BusinessAnalyticsController;
 use App\Http\Controllers\BusinessCardController;
@@ -11,6 +12,7 @@ use App\Http\Controllers\BusinessLinkController;
 use App\Http\Controllers\BusinessProfileController;
 use App\Http\Controllers\BusinessPromoQrController;
 use App\Http\Controllers\BusinessReverificationController;
+use App\Http\Controllers\BusinessSocialCardController;
 use App\Http\Controllers\BusinessVCardController;
 use App\Http\Controllers\CollectionController;
 use App\Http\Controllers\CustomPagePreviewController;
@@ -19,6 +21,8 @@ use App\Http\Controllers\GoogleAuthController;
 use App\Http\Controllers\PasswordResetController;
 use App\Http\Controllers\PlacesAutocompleteController;
 use App\Http\Controllers\ReviewController;
+use App\Http\Controllers\SavedCollectionController;
+use App\Http\Controllers\SavedSearchController;
 use App\Http\Controllers\SitemapController;
 use App\Http\Controllers\StripeWebhookController;
 use App\Http\Controllers\SubscriptionController;
@@ -30,6 +34,8 @@ Route::livewire('/', 'pages::home')->name('home');
 Route::livewire('/pricing', 'pages::pricing')->name('pricing');
 Route::livewire('/mission', 'pages::mission')->name('mission');
 Route::get('/collections/{slug}', CollectionController::class)->name('collections.show');
+Route::get('/shared-collections/{token}', [SavedCollectionController::class, 'shared'])
+    ->where('token', '[A-Za-z0-9]{64}')->name('saved-collections.shared');
 Route::get('/directory/{category}/{city}', DirectoryLandingController::class)
     ->where('category', '[a-z0-9-]+')
     ->where('city', '[a-z0-9-]+')
@@ -45,6 +51,7 @@ Route::livewire('/two-factor-challenge', 'pages::two-factor-challenge')
     ->name('two-factor.challenge');
 Route::get('/b/{slug}', BusinessLinkController::class)->where('slug', '[a-z0-9-]+')->name('business.link');
 Route::get('/businesses/{business}', BusinessProfileController::class)->name('businesses.show');
+Route::get('/businesses/{business}/social-card.png', BusinessSocialCardController::class)->name('businesses.social-card');
 Route::post('/businesses/{business}/engagement', [BusinessAnalyticsController::class, 'store'])
     ->middleware('throttle:60,1')->name('businesses.engagement');
 Route::get('/businesses/{business}/claim', [BusinessClaimController::class, 'create'])->name('businesses.claim.create');
@@ -71,6 +78,8 @@ Route::middleware('admin')->prefix('admin')->name('admin.')->group(function () {
     Route::get('/businesses', [BusinessVerificationController::class, 'index'])->name('businesses.index');
     Route::get('/business-claims', [AdminBusinessClaimController::class, 'index'])->name('business-claims.index');
     Route::patch('/business-claims/{claim}', [AdminBusinessClaimController::class, 'update'])->name('business-claims.update');
+    Route::get('/listing-reports', [ListingReportController::class, 'index'])->name('listing-reports.index');
+    Route::patch('/listing-reports/{report}', [ListingReportController::class, 'update'])->name('listing-reports.update');
     Route::patch('/businesses/{business}/verification', [BusinessVerificationController::class, 'update'])->name('businesses.verification');
     Route::get('/review-verifications', [ReviewVerificationController::class, 'index'])->name('review-verifications.index');
     Route::get('/review-verifications/{verification}/evidence', [ReviewVerificationController::class, 'evidence'])
@@ -80,6 +89,17 @@ Route::middleware('admin')->prefix('admin')->name('admin.')->group(function () {
 });
 
 Route::middleware('auth')->group(function () {
+    Route::get('/saved-collections', [SavedCollectionController::class, 'index'])->name('saved-collections.index');
+    Route::post('/saved-collections', [SavedCollectionController::class, 'store'])->name('saved-collections.store');
+    Route::post('/saved-collections/{collection}/businesses', [SavedCollectionController::class, 'add'])->name('saved-collections.add');
+    Route::patch('/saved-collections/{collection}', [SavedCollectionController::class, 'rename'])->name('saved-collections.rename');
+    Route::delete('/saved-collections/{collection}/businesses/{business}', [SavedCollectionController::class, 'remove'])->name('saved-collections.remove');
+    Route::patch('/saved-collections/{collection}/sharing', [SavedCollectionController::class, 'sharing'])->name('saved-collections.sharing');
+    Route::delete('/saved-collections/{collection}', [SavedCollectionController::class, 'destroy'])->name('saved-collections.destroy');
+    Route::post('/saved-searches', [SavedSearchController::class, 'store'])->name('saved-searches.store');
+    Route::get('/saved-searches/{search}', [SavedSearchController::class, 'show'])->name('saved-searches.show');
+    Route::patch('/saved-searches/{search}/alerts', [SavedSearchController::class, 'alerts'])->name('saved-searches.alerts');
+    Route::delete('/saved-searches/{search}', [SavedSearchController::class, 'destroy'])->name('saved-searches.destroy');
     Route::post('/businesses/{business}/reverification', BusinessReverificationController::class)
         ->middleware('throttle:5,60')->name('businesses.reverification');
     Route::get('/businesses/{business}/analytics', [BusinessAnalyticsController::class, 'show'])

@@ -21,6 +21,7 @@
                         <option value="verified" @selected($status === 'verified')>Verified</option>
                         <option value="expired" @selected($status === 'expired')>Re-verification due</option>
                         <option value="requested" @selected($status === 'requested')>Re-verification requested</option>
+                        <option value="stale" @selected($status === 'stale')>No recorded update in 12 months</option>
                         <option value="all" @selected($status === 'all')>All businesses</option>
                     </select>
                 </div>
@@ -30,6 +31,10 @@
                 </div>
                 <button type="submit" class="rounded-xl bg-slate-900 px-4 py-2 text-sm font-bold text-white">Filter</button>
             </form>
+
+            @if ($status === 'stale')
+                <p class="mb-6 text-sm text-slate-600">These public listings have no recorded update in the last 12 months. Review them independently; they remain visible.</p>
+            @endif
 
             <div class="space-y-4">
                 @forelse ($businesses as $business)

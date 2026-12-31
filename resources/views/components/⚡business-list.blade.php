@@ -7,6 +7,7 @@ use App\Services\BusinessDeletionService;
 use App\Services\Geocoder;
 use Illuminate\Database\Eloquent\Builder;
 use Illuminate\Support\Facades\Auth;
+use Illuminate\Support\Facades\DB;
 use Illuminate\Support\Str;
 use Livewire\Attributes\Computed;
 use Livewire\Attributes\On;
@@ -356,7 +357,15 @@ new class extends Component
         /** @var User $user */
         $user = Auth::user();
         $business = Business::query()->publiclyVisible()->findOrFail($businessId);
-        $changes = $user->savedBusinesses()->toggle($business->getKey());
+        $changes = DB::transaction(function () use ($user, $business) {
+            $changes = $user->savedBusinesses()->toggle($business->getKey());
+            $user->activities()->create([
+                'business_id' => $business->id,
+                'action' => $changes['attached'] !== [] ? 'saved' : 'unsaved',
+            ]);
+
+            return $changes;
+        });
         if ($changes['attached'] !== []) {
             $analytics->record($business, 'saves', request());
         }

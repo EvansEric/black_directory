@@ -140,6 +140,9 @@ new class extends Component
                                 $planEnds = $planBusiness ? $planBusiness->subscription_ends_at : auth()->user()->pending_plan_ends_at;
                                 $planEnding = $planBusiness ? \App\Services\SubscriptionGating::isEnding($planBusiness) : $planEnds !== null;
                             @endphp
+                            <a wire:navigate href="{{ route('saved-collections.index') }}" class="block border-b border-slate-100 px-4 py-2 text-xs font-medium text-slate-700 transition hover:bg-slate-50">
+                                <i class="fa-solid fa-bookmark mr-2"></i> Saved Collections
+                            </a>
                             @if (! auth()->user()->is_admin)
                                 <a wire:navigate href="{{ route('profile') }}" class="block border-b border-slate-100 px-4 py-2 text-xs font-medium text-slate-700 transition hover:bg-slate-50">
                                     <i class="fa-solid fa-store mr-2"></i> Business Profile

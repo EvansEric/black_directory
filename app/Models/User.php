@@ -116,4 +116,22 @@ class User extends Authenticatable implements MustVerifyEmail
     {
         return $this->belongsToMany(Business::class, 'business_favorites')->withTimestamps();
     }
+
+    /** @return HasMany<UserBusinessCollection, $this> */
+    public function savedCollections(): HasMany
+    {
+        return $this->hasMany(UserBusinessCollection::class);
+    }
+
+    /** @return HasMany<SavedSearch, $this> */
+    public function savedSearches(): HasMany
+    {
+        return $this->hasMany(SavedSearch::class);
+    }
+
+    /** @return HasMany<UserActivity, $this> */
+    public function activities(): HasMany
+    {
+        return $this->hasMany(UserActivity::class);
+    }
 }

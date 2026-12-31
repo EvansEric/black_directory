@@ -1,5 +1,6 @@
 <?php
 
+use App\Jobs\DeliverWorkflowNotifications;
 use App\Models\Business;
 use App\Models\User;
 use App\Notifications\BusinessStatusChanged;
@@ -115,6 +116,7 @@ it('emails an owner when their business verification status changes', function (
         ->patch(route('admin.businesses.verification', $business), ['is_verified' => true])
         ->assertRedirect();
 
+    (new DeliverWorkflowNotifications)->handle();
     Notification::assertSentTo($user, BusinessStatusChanged::class);
 });
 
@@ -128,5 +130,6 @@ it('respects the business status email preference', function () {
         ->patch(route('admin.businesses.verification', $business), ['is_verified' => true])
         ->assertRedirect();
 
+    (new DeliverWorkflowNotifications)->handle();
     Notification::assertNothingSent();
 });

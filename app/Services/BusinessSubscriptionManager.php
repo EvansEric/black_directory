@@ -318,10 +318,11 @@ class BusinessSubscriptionManager
 
             return ['url' => $url, 'id' => $id];
         } catch (ApiErrorException|\UnexpectedValueException $exception) {
-            Log::error('Stripe checkout error: '.$exception->getMessage(), [
+            Log::error('Stripe checkout error.', [
                 'business_id' => $business->id,
                 'tier' => $tier,
                 'billing_cycle' => $cycle,
+                'exception_class' => $exception::class,
             ]);
 
             throw new HttpException(502, 'Stripe could not confirm checkout. Wait for the pending checkout to expire, then cancel it before retrying.', $exception);
@@ -514,7 +515,11 @@ class BusinessSubscriptionManager
 
         $business->update($data);
 
-        Log::info("Updated business #{$business->id} subscription to {$data['subscription_status']}, tier: {$business->subscription_tier}");
+        Log::info('Business subscription synchronized.', [
+            'business_id' => $business->id,
+            'status' => $data['subscription_status'],
+            'tier' => $business->subscription_tier,
+        ]);
     }
 
     /**

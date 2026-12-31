@@ -4,7 +4,9 @@ namespace App\Http\Controllers;
 
 use App\Http\Middleware\RequireStripeWebhookSecret;
 use App\Models\Business;
+use App\Models\WorkflowNotification;
 use App\Services\BusinessSubscriptionManager;
+use Illuminate\Support\Facades\DB;
 use Illuminate\Support\Facades\Log;
 use Laravel\Cashier\Cashier;
 use Laravel\Cashier\Http\Controllers\WebhookController as CashierWebhookController;
@@ -59,7 +61,7 @@ class StripeWebhookController extends CashierWebhookController
                 'subscription_tier' => 'free',
             ]);
 
-            Log::info("Canceled subscription for business #{$business->id}");
+            Log::info('Subscription canceled.', ['business_id' => $business->id, 'status' => 'canceled']);
         }
 
         return $response;
@@ -72,9 +74,18 @@ class StripeWebhookController extends CashierWebhookController
     {
         if (($business = $this->findBusinessByStripeId($payload['data']['object']['customer'] ?? null))
             && ! app(BusinessSubscriptionManager::class)->hasOtherActiveSubscription($business, $payload['data']['object']['subscription'] ?? null)) {
-            $business->update(['subscription_status' => 'past_due']);
-
-            Log::warning("Payment failed for business #{$business->id}. Set status to past_due.");
+            DB::transaction(function () use ($business): void {
+                $business = Business::query()->lockForUpdate()->findOrFail($business->id);
+                if ($business->subscription_status !== 'past_due') {
+                    $business->update(['subscription_status' => 'past_due']);
+                    WorkflowNotification::create([
+                        'user_id' => $business->user_id,
+                        'type' => 'payment_failed',
+                        'business_name' => $business->name,
+                    ]);
+                }
+            });
+            Log::warning('Subscription payment failed.', ['business_id' => $business->id, 'status' => 'past_due']);
         }
 
         return $this->successMethod();

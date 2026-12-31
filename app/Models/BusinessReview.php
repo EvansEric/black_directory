@@ -4,12 +4,21 @@ namespace App\Models;
 
 use Illuminate\Database\Eloquent\Model;
 use Illuminate\Database\Eloquent\Relations\BelongsTo;
-use Illuminate\Database\Eloquent\Relations\HasOne;
 use Illuminate\Database\Eloquent\Relations\HasMany;
+use Illuminate\Database\Eloquent\Relations\HasOne;
 
 class BusinessReview extends Model
 {
     protected $fillable = ['business_id', 'user_id', 'review_verification_id', 'rating', 'comment'];
+
+    protected static function booted(): void
+    {
+        static::created(fn (self $review) => UserActivity::create([
+            'user_id' => $review->user_id,
+            'business_id' => $review->business_id,
+            'action' => 'reviewed',
+        ]));
+    }
 
     /** @return BelongsTo<User, $this> */
     public function user(): BelongsTo

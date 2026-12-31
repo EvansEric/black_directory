@@ -53,6 +53,19 @@ it('lists pending businesses by default and supports status and owner search', f
         ->assertOk()->assertSee('Pending Shop')->assertDontSee('Verified Shop');
 });
 
+it('flags old public listings for review without changing their visibility', function () {
+    $stale = adminReviewBusiness(User::factory()->create(), 'Stale Shop', true);
+    $fresh = adminReviewBusiness(User::factory()->create(), 'Fresh Shop', true);
+    $stale->timestamps = false;
+    $stale->forceFill(['updated_at' => now()->subYear()->subDay()])->save();
+
+    $this->actingAs(User::factory()->create(['is_admin' => true]))
+        ->get(route('admin.businesses.index', ['status' => 'stale']))
+        ->assertOk()->assertSee('Stale Shop')->assertDontSee('Fresh Shop')
+        ->assertSee('they remain visible');
+    expect($stale->fresh()->isPubliclyVisible())->toBeTrue();
+});
+
 it('verifies and revokes verification, changing public directory visibility', function () {
     $business = adminReviewBusiness(User::factory()->create(), 'Review Shop');
     $admin = User::factory()->create(['is_admin' => true]);

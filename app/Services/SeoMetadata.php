@@ -135,12 +135,17 @@ class SeoMetadata
             'search', 'location', 'category', 'sortVal', 'parking', 'miles', 'insurance', 'saved', 'perk', 'video',
         ]);
 
+        $socialImage = $image;
+        if ($business instanceof Business && $business->isPubliclyVisible() && $request->routeIs('businesses.show', 'reviews.index')) {
+            $socialImage = route('businesses.social-card', $business);
+        }
+
         return [
             'title' => $title,
             'description' => $description,
             'canonical' => $public ? $canonical : null,
             'robots' => $public && ! $filtered ? 'index, follow, max-image-preview:large' : 'noindex, follow',
-            'image' => $image,
+            'image' => $socialImage,
             'type' => $type,
             'structuredData' => $public && ! $filtered ? $schema : [],
         ];
